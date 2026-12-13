@@ -370,7 +370,7 @@ while(forestTrees.length < TREE_TOTAL){
     rocks.setMatrixAt(placed, m);
     c.setHSL(0.1+rand()*0.05, 0.08, 0.38+rand()*0.2);
     rocks.setColorAt(placed, c);
-    obstacles.push({ x, z, r: s*0.85 });
+    obstacles.push({ x, z, r: s*0.85, top: y + s*0.8 });
     placed++;
   }
   rocks.instanceMatrix.needsUpdate = true;
@@ -391,7 +391,7 @@ while(forestTrees.length < TREE_TOTAL){
     m.compose(pos, q, ONE);
     logs.setMatrixAt(placed, m);
     const dx = Math.cos(yaw), dz = -Math.sin(yaw);
-    for(const o of [-1.1, 0, 1.1]) obstacles.push({ x: x+dx*o, z: z+dz*o, r: 0.35 });
+    for(const o of [-1.1, 0, 1.1]) obstacles.push({ x: x+dx*o, z: z+dz*o, r: 0.35, top: y + 0.52 });
     placed++;
   }
   logs.instanceMatrix.needsUpdate = true;
@@ -683,7 +683,7 @@ function makeBench(z){
   m.rotation.z = Math.PI/2;
   m.position.set(CAMP.x, h + 0.3, z);
   scene.add(m);
-  for(const o of [-2.1, 0, 2.1]) obstacles.push({ x: CAMP.x + o, z, r: 0.4 });
+  for(const o of [-2.1, 0, 2.1]) obstacles.push({ x: CAMP.x + o, z, r: 0.4, top: h + 0.64 });
   return h + 0.64;                       // top surface height
 }
 const BENCH_TOP = makeBench(BENCH_Z);
@@ -1106,13 +1106,36 @@ const clock = new THREE.Clock();
 let seaT = 0;
 const PLAYER_R = 0.4;
 
-function walkable(x,z){
-  if(getHeight(x,z) <= SEA_Y + 0.4) return false;
+// standing surface under the player: terrain, or the top of a low obstacle (log, bench, rock) that is within step reach
+function surfaceY(x,z,feet){
+  let y = getHeight(x,z);
   for(const o of obstacles){
+    if(o.top === undefined || o.top === Infinity) continue;
+    const dx = x - o.x, dz = z - o.z, rr = o.r + PLAYER_R*0.5;
+    if(dx*dx + dz*dz < rr*rr && o.top > y && o.top <= feet + 0.4) y = o.top;
+  }
+  return y;
+}
+
+// can the player's body be at (x,z) with feet at this height?
+// low obstacles are ignored once the feet are above their top (step up / jump onto them)
+function walkable(x,z,feet){
+  if(getHeight(x,z) <= SEA_Y - 0.3) return false;      // wade a little, not deeper
+  for(const o of obstacles){
+    if(o.top !== undefined && o.top <= feet + 0.35) continue;
     const dx = x - o.x, dz = z - o.z, r = o.r + PLAYER_R;
     if(dx*dx + dz*dz < r*r) return false;
   }
   return true;
+}
+
+// try the requested step; if blocked, slide along the obstacle by rotating the step
+function tryMove(dx,dz){
+  for(const a of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]){
+    const c = Math.cos(a), sn = Math.sin(a);
+    const mx2 = dx*c - dz*sn, mz2 = dx*sn + dz*c;
+    if(walkable(player.x+mx2, player.z+mz2, player.feet)){ player.x += mx2; player.z += mz2; return; }
+  }
 }
 
 function updatePlayer(dt){
@@ -1127,25 +1150,28 @@ function updatePlayer(dt){
   const l = Math.hypot(mx, mz);
   if(l > 1){ mx /= l; mz /= l; }
 
-  const speed = 6 * (crouching ? 0.45 : run ? 2 : 1) * dt;
+  // slower in shallow water near the shore, so the water edge feels gradual
+  const wet = THREE.MathUtils.clamp((getHeight(player.x, player.z) - SEA_Y) / 1.5, 0.45, 1);
+  const speed = 6 * wet * (crouching ? 0.45 : run ? 2 : 1) * dt;
   fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
   right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   const dxm = (fwd.x * -mz + right.x * mx) * speed;
   const dzm = (fwd.z * -mz + right.z * mx) * speed;
-
-  if(walkable(player.x+dxm, player.z+dzm)){ player.x += dxm; player.z += dzm; }
-  else if(walkable(player.x+dxm, player.z)){ player.x += dxm; }
-  else if(walkable(player.x, player.z+dzm)){ player.z += dzm; }
+  if(dxm || dzm) tryMove(dxm, dzm);
 
   if(jumpQueued && player.grounded){ player.vy = JUMP_V; player.grounded = false; }
   jumpQueued = false;
+
+  const sy = surfaceY(player.x, player.z, player.feet);
   if(!player.grounded){
     player.vy -= GRAVITY * dt;
     player.feet += player.vy * dt;
-    const g = getHeight(player.x, player.z);
-    if(player.feet <= g){ player.feet = g; player.vy = 0; player.grounded = true; }
+    if(player.vy <= 0 && player.feet <= sy){ player.feet = sy; player.vy = 0; player.grounded = true; }
+  } else if(sy < player.feet - 0.35){
+    // walked off a log/bench edge: fall
+    player.grounded = false; player.vy = 0;
   } else {
-    player.feet = getHeight(player.x, player.z);
+    player.feet = sy;
   }
 
   const eyeTarget = crouching ? EYE_CROUCH : EYE_STAND;
