@@ -38,7 +38,7 @@ export async function buildPeople(ctx){
     const s = (girl ? 1.45 : 1.6) / h;                 // scale to a person's height
     const info = seatCharacter(char);                  // seated pose, at scale 1
     char.scale.setScalar(s);
-    char.position.y = 0.12 - s * info.hipY;            // hips sit just above the log top
+    char.position.y = 0.03 - s * info.hipY;            // seat rests on the log top (hip joint sits ~0.1 above the seat)
     const g = new THREE.Group();
     g.add(char);
     return { group: g, head: info.head };
