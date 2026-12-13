@@ -1410,14 +1410,12 @@ const worldC = document.createElement('canvas'); worldC.width = worldC.height = 
     const h = getHeight(x, z);
     let r, g, b;
     if(h <= SEA_Y){
-      const dep = THREE.MathUtils.clamp((SEA_Y - h) / 5, 0, 1);
-      r = 52 - 26*dep; g = 118 - 40*dep; b = 128 - 30*dep;
+      r = 42; g = 106; b = 116;          // same colour as the map background (SEA_MAP)
     } else {
       const n = vnoise(x*0.06, z*0.06);
       r = 84 + n*20; g = 112 + n*26; b = 54 + n*12;
       const bk = beachMask(x, z);
       r += (241 - r)*bk; g += (227 - g)*bk; b += (194 - b)*bk;
-      if(Math.abs(x - PATH_X(z)) < 1.3){ r = 138; g = 115; b = 80; }
     }
     const k = (py*WM + px)*4;
     d[k] = r; d[k+1] = g; d[k+2] = b; d[k+3] = 255;
@@ -1435,6 +1433,7 @@ const bigEl = document.getElementById('rf-bigmap');
 const bmC = document.getElementById('rf-bm-canvas'), bctx = bmC.getContext('2d');
 const NAV_VIEW = 90;                 // world units across the mini map
 const PINK = '#ff3fa4';
+const SEA_MAP = '#2a6a74';
 let waypoint = null;                 // {x,z} destination set by clicking the big map
 let bigOpen = false;
 
@@ -1479,7 +1478,7 @@ function drawNav(){
   const px = player.x, pz = player.z;
   const w2s = (x, z) => { const dx = x-px, dz = z-pz; return [cx + s*(dx*ct - dz*st), cy + s*(dx*st + dz*ct)]; };
   nctx.setTransform(1,0,0,1,0,0);
-  nctx.fillStyle = '#2a6a74'; nctx.fillRect(0,0,W,H);
+  nctx.fillStyle = SEA_MAP; nctx.fillRect(0,0,W,H);
   // world image: affine map world -> screen
   nctx.setTransform(s*ct, s*st, -s*st, s*ct, cx - s*(ct*px - st*pz), cy - s*(st*px + ct*pz));
   nctx.imageSmoothingEnabled = true;
@@ -1515,7 +1514,7 @@ function updateNavText(){
 function drawBig(){
   const W = bmC.width, H = bmC.height, s = Math.min(W, H) / WM * 0.96, cx = W/2, cy = H/2;
   bctx.setTransform(1,0,0,1,0,0);
-  bctx.fillStyle = '#1d3b40'; bctx.fillRect(0,0,W,H);
+  bctx.fillStyle = SEA_MAP; bctx.fillRect(0,0,W,H);
   bctx.setTransform(s,0,0,s,cx,cy);                 // world (x,z) -> screen, north up
   bctx.imageSmoothingEnabled = true;
   bctx.drawImage(worldC, -WH, -WH, WM, WM);
