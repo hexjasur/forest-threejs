@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ================= mount =================
 const host = document.getElementById('forest');
@@ -18,7 +19,7 @@ const FLAT_H = 3.5;
 const CAMP = { x: 12, z: -10 };           // campsite (flattened clearing)
 const TENT = { x: CAMP.x - 5.5, z: CAMP.z - 2 };
 const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
-const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 7000;   // grass = clumps of 3 blades
+const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 7000, GRASS_SCALE = 0.25;   // grass clumps; GRASS_SCALE sizes grass.glb
 const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
 const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
 
@@ -433,15 +434,31 @@ await report('Grass & flowers');
     g.rotateY(ang); g.translate(dx, 0, dz);
     return g;
   };
-  const grassGeo = mergeGeometries([
-    blade(0.0,   0.00, 0.00,  0.10, 0.50, 0.045),
-    blade(2.1,   0.04, 0.02, -0.08, 0.42, 0.040),
-    blade(4.3,  -0.03, 0.03,  0.06, 0.36, 0.035)
-  ]);
-  grassGeo.computeVertexNormals();
-  const grassMat = addWind(new THREE.MeshStandardMaterial({
-    vertexColors: true, side: THREE.DoubleSide, roughness: 0.85
-  }));
+  // grass from models/grass.glb (ez-tree, MIT); falls back to the procedural blades if it cannot load
+  let gMesh = null;
+  try {
+    const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/grass.glb');
+    gltf.scene.traverse(o => { if(o.isMesh && !gMesh) gMesh = o; });
+  } catch(err) { console.warn('grass.glb not loaded, using procedural grass', err); }
+  let grassGeo, grassMat;
+  if(gMesh){
+    grassGeo = gMesh.geometry.clone().scale(GRASS_SCALE, GRASS_SCALE, GRASS_SCALE);
+    const src = gMesh.material;
+    if(src.map) src.map.colorSpace = THREE.SRGBColorSpace;
+    grassMat = addWind(new THREE.MeshStandardMaterial({
+      map: src.map || null, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85
+    }));
+  } else {
+    grassGeo = mergeGeometries([
+      blade(0.0,   0.00, 0.00,  0.10, 0.50, 0.045),
+      blade(2.1,   0.04, 0.02, -0.08, 0.42, 0.040),
+      blade(4.3,  -0.03, 0.03,  0.06, 0.36, 0.035)
+    ]);
+    grassGeo.computeVertexNormals();
+    grassMat = addWind(new THREE.MeshStandardMaterial({
+      vertexColors: true, side: THREE.DoubleSide, roughness: 0.85
+    }));
+  }
   const grass = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), c = new THREE.Color();
   let placed = 0, tries = 0;
