@@ -1,8 +1,9 @@
-# Rain Forest (Three.js)
+# Forest (Three.js)
 
-An interactive 3D rainforest walk built with Three.js. Procedural terrain, a sea shore with rain ripples, a campsite with people, a guitarist, a fire, and procedural trees from [`@dgreenheck/ez-tree`](https://github.com/dgreenheck/ez-tree) with built-in wind.
+An interactive 3D forest walk built with Three.js. Procedural terrain, a sea shore with rain ripples, a campsite with people, a guitarist, a fire, and procedural trees from [`@dgreenheck/ez-tree`](https://github.com/dgreenheck/ez-tree) with built-in wind.
 
 ![Start screen](docs/screenshots/start.png)
+![Campsite close-up](docs/screenshots/camp.png)
 ![Scene](docs/screenshots/scene.png)
 
 ## Features
@@ -39,10 +40,10 @@ npm run preview  # preview the production build
 
 Built output is in `dist/` after `npm run build`. For a static site, serve that folder (use `npm run build -- --base ./` for relative paths).
 
-To mount into an existing page, add a container with the id `rain-forest`:
+To mount into an existing page, add a container with the id `forest`:
 
 ```html
-<div id="rain-forest"></div>
+<div id="forest"></div>
 ```
 
 ## Controls

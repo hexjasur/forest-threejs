@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ================= mount =================
-const host = document.getElementById('rain-forest');
+const host = document.getElementById('forest');
 const root = document.getElementById('rf-root');
 if (host) { host.appendChild(root); root.classList.add('rf-embed'); }
 
@@ -18,7 +18,7 @@ const FLAT_H = 3.5;
 const CAMP = { x: 12, z: -10 };           // campsite (flattened clearing)
 const TENT = { x: CAMP.x - 5.5, z: CAMP.z - 2 };
 const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
-const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 9000;
+const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 7000;   // grass = clumps of 3 blades
 const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
 const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
 
@@ -414,9 +414,33 @@ await report('Rocks & logs');
 await report('Grass & flowers');
 // ================= grass & flowers =================
 {
-  const grassGeo = new THREE.PlaneGeometry(0.42, 0.55); grassGeo.translate(0, 0.275, 0);
+  // one clump = 3 tapered, bent blades with vertex shading (dark root, light tip)
+  const blade = (ang, dx, dz, lean, h, w) => {
+    const seg = 4, pos = [], col = [], uv = [], idx = [];
+    for(let i=0;i<=seg;i++){
+      const t = i/seg, ww = w*(1 - t*0.85), y = h*t, z = lean*t*t;
+      pos.push(-ww,y,z, ww,y,z);
+      uv.push(0,t, 1,t);
+      const sh = 0.35 + 0.65*t;
+      col.push(sh*0.82,sh,sh*0.7, sh*0.82,sh,sh*0.7);
+    }
+    for(let i=0;i<seg;i++){ const a = i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);
+    g.rotateY(ang); g.translate(dx, 0, dz);
+    return g;
+  };
+  const grassGeo = mergeGeometries([
+    blade(0.0,   0.00, 0.00,  0.10, 0.50, 0.045),
+    blade(2.1,   0.04, 0.02, -0.08, 0.42, 0.040),
+    blade(4.3,  -0.03, 0.03,  0.06, 0.36, 0.035)
+  ]);
+  grassGeo.computeVertexNormals();
   const grassMat = addWind(new THREE.MeshStandardMaterial({
-    map: grassTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9
+    vertexColors: true, side: THREE.DoubleSide, roughness: 0.85
   }));
   const grass = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), c = new THREE.Color();
@@ -432,7 +456,7 @@ await report('Grass & flowers');
     sc.set(s, s*(0.8+rand()*0.5), s);
     m.compose(pos, q, sc);
     grass.setMatrixAt(placed, m);
-    c.setHSL(0.22+rand()*0.1, 0.5, 0.22+rand()*0.2);
+    c.setHSL(0.22+rand()*0.1, 0.5, 0.3+rand()*0.2);
     grass.setColorAt(placed, c);
     placed++;
   }
@@ -442,8 +466,12 @@ await report('Grass & flowers');
   grass.frustumCulled = false;
   scene.add(grass);
 
-  const flowerGeo = new THREE.IcosahedronGeometry(0.09, 0);
-  const flowers = new THREE.InstancedMesh(flowerGeo, new THREE.MeshStandardMaterial({ roughness:0.6 }), FLOWER_COUNT);
+  // flower = stem standing on the ground + a head on top (no floating heads)
+  const stemMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.008, 0.012, 0.42, 5).translate(0, 0.21, 0),
+    addWind(new THREE.MeshStandardMaterial({ color:0x3f7a32, roughness:0.8 })), FLOWER_COUNT);
+  const headMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6),
+    addWind(new THREE.MeshStandardMaterial({ roughness:0.6 })), FLOWER_COUNT);
   const palette = [0xf6f1e7, 0xf2c94c, 0xe98fb4, 0xb48cf0, 0xf08a5a];
   placed = 0; tries = 0;
   while(placed < FLOWER_COUNT && tries < FLOWER_COUNT*6){
@@ -451,18 +479,27 @@ await report('Grass & flowers');
     const a = rand()*Math.PI*2, d = 4 + Math.sqrt(rand())*(SHORE_START-6);
     const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
     if(y < SEA_Y + 0.8) continue;
-    pos.set(x, y + 0.45, z);
-    q.identity(); sc.set(1,1,1);
+    const f = 0.8 + rand()*0.4;
+    pos.set(x, y, z);
+    q.setFromAxisAngle(Y, rand()*Math.PI*2);
+    sc.set(f, f, f);
     m.compose(pos, q, sc);
-    flowers.setMatrixAt(placed, m);
+    stemMesh.setMatrixAt(placed, m);
+    pos.y = y + 0.42*f;
+    sc.set(f, f, f);
+    m.compose(pos, q, sc);
+    headMesh.setMatrixAt(placed, m);
     c.setHex(palette[Math.floor(rand()*palette.length)]);
-    flowers.setColorAt(placed, c);
+    headMesh.setColorAt(placed, c);
     placed++;
   }
-  flowers.count = placed;
-  flowers.instanceMatrix.needsUpdate = true;
-  if(flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
-  scene.add(flowers);
+  for(const im of [stemMesh, headMesh]){
+    im.count = placed;
+    im.instanceMatrix.needsUpdate = true;
+    im.frustumCulled = false;
+    scene.add(im);
+  }
+  headMesh.instanceColor.needsUpdate = true;
 }
 
 await report('Shore foam');
