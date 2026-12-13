@@ -95,7 +95,7 @@
   /* ===== navigation map (bottom-left) ===== */
   .rf-nav{position:absolute;left:16px;bottom:16px;width:240px;height:150px;border-radius:18px;overflow:hidden;z-index:4;cursor:pointer;
     border:2px solid rgba(255,255,255,.9);box-shadow:0 12px 30px rgba(0,0,0,.45);background:#2a6a74;transition:opacity .2s ease}
-  .rf-nav canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform:perspective(280px) rotateX(38deg) scale(1.1);transform-origin:50% 80%}
+  .rf-nav canvas{position:absolute;left:-25%;top:-45%;width:150%;height:190%;display:block;transform:perspective(280px) rotateX(38deg);transform-origin:50% 65.8%}
   .rf-nav-arrow{position:absolute;left:50%;top:calc(80% - 11px);width:22px;height:22px;margin-left:-11px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
   .rf-nav-dist{position:absolute;left:12px;top:10px;font-size:15px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
   .rf-nav-compass{position:absolute;left:12px;bottom:10px;width:30px;height:30px;border-radius:50%;background:rgba(10,22,18,.7);
@@ -141,7 +141,7 @@
 
   <button class="rf-btn rf-toggle" id="rf-toggle" aria-expanded="false">Menu</button>
   <div class="rf-nav" id="rf-nav" role="button" aria-label="Map (M)" title="Map (M)">
-    <canvas id="rf-nav-c" width="480" height="300"></canvas>
+    <canvas id="rf-nav-c" width="600" height="475"></canvas>
     <svg class="rf-nav-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 17 L4 21 Z" fill="#fff" stroke="#1b2b22" stroke-width="1.5" stroke-linejoin="round"/></svg>
     <div class="rf-nav-dist" id="rf-nav-dist">Map (M)</div>
     <div class="rf-nav-compass" id="rf-nav-compass"><span>N</span></div>

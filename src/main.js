@@ -1431,7 +1431,7 @@ const navDist = document.getElementById('rf-nav-dist');
 const navCompass = document.getElementById('rf-nav-compass');
 const bigEl = document.getElementById('rf-bigmap');
 const bmC = document.getElementById('rf-bm-canvas'), bctx = bmC.getContext('2d');
-const NAV_VIEW = 90;                 // world units across the mini map
+const NAV_VIEW = 135;                // world units across the mini map (the canvas is larger than its frame)
 const PINK = '#ff3fa4';
 const SEA_MAP = '#2a6a74';
 let waypoint = null;                 // {x,z} destination set by clicking the big map
@@ -1473,7 +1473,7 @@ function eachPerson(fn){ for(const p of people) fn(p.group.position.x, p.group.p
 
 function drawNav(){
   const W = navC.width, H = navC.height, s = W / NAV_VIEW;
-  const cx = W/2, cy = H*0.8;                      // the player sits low, so more of the road ahead is visible
+  const cx = W/2, cy = H*0.658;                    // the player sits low, so more of the road ahead is visible
   const th = headingRot(), ct = Math.cos(th), st = Math.sin(th);
   const px = player.x, pz = player.z;
   const w2s = (x, z) => { const dx = x-px, dz = z-pz; return [cx + s*(dx*ct - dz*st), cy + s*(dx*st + dz*ct)]; };
