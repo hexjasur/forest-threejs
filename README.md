@@ -20,6 +20,10 @@ An interactive 3D rainforest walk built with Three.js. Procedural terrain, a sea
 - Minimap (bottom-left)
 - Desktop and mobile (touch Jump / Crouch buttons)
 
+## Loading
+
+Press **Start**: the scene is built step by step with a progress bar. When it says ready, press **Enter the forest**. Click the scene to lock the mouse; press **Esc** to release it and open the menu.
+
 ## Run
 
 Requires Node.js 18+.
@@ -51,6 +55,7 @@ To mount into an existing page, add a container with the id `rain-forest`:
 | Crouch | C or Ctrl | Crouch button |
 | Look around | Drag mouse | Drag |
 | Menu | Esc | Menu button |
+| Mouse look | Mouse move (after clicking the scene) | Drag |
 
 ## Stack
 
