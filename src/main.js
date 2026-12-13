@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ================= mount =================
 const host = document.getElementById('rain-forest');
@@ -357,15 +358,16 @@ while(forestTrees.length < TREE_TOTAL){
 await report('Rocks & logs');
 // ================= rocks & fallen logs =================
 {
-  const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+  // merged vertices give smooth, seamless normals; the displacement depends only on position, so shared vertices agree
+  const rockGeo = mergeVertices(new THREE.IcosahedronGeometry(1, 3).deleteAttribute('normal').deleteAttribute('uv'));
   const p = rockGeo.attributes.position, vtx = new THREE.Vector3();
   for(let i=0;i<p.count;i++){
     vtx.fromBufferAttribute(p,i);
-    const k = 0.8 + 0.4*vnoise(vtx.x*2.3+i*0.01, vtx.z*2.3);
-    p.setXYZ(i, vtx.x*k, vtx.y*k*0.7, vtx.z*k);
+    const k = 0.78 + 0.28*vnoise(vtx.x*2.0, vtx.z*2.0) + 0.1*vnoise(vtx.x*6.5+3, vtx.y*6.5+1);
+    p.setXYZ(i, vtx.x*k, vtx.y*k*0.72, vtx.z*k);
   }
   rockGeo.computeVertexNormals();
-  const rockMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1, flatShading:true });
+  const rockMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.92, metalness:0 });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, ROCK_COUNT);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), c = new THREE.Color();
   let placed = 0;
@@ -711,17 +713,17 @@ function makePerson(shirt, pants, withGuitar, girl){
     // guitar rests on the lap: body flat, neck rising forward and to the side
     const gm = new THREE.MeshStandardMaterial({color:0x8a4b22, roughness:0.6});
     gtr = new THREE.Group();
-    gtr.position.set(-0.02, 0.5, 0.36);
-    gtr.rotation.set(-0.35, -0.4, 0.12);
-    gtr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.06,18), gm));
+    gtr.position.set(0.02, 0.53, 0.4);
+    gtr.rotation.set(-0.5, -0.35, 0.1);
+    gtr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.07,20), gm));
     const hole = new THREE.Mesh(new THREE.CircleGeometry(0.06,12), new THREE.MeshStandardMaterial({color:0x1a1008}));
-    hole.rotation.x = -Math.PI/2; hole.position.y = 0.031; gtr.add(hole);
+    hole.rotation.x = -Math.PI/2; hole.position.y = 0.037; gtr.add(hole);
     const neckG = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.04,0.6), gm);
     neckG.position.set(0, 0.0, 0.5); gtr.add(neckG);
     const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.05,0.16), gm);
     head2.position.set(0, 0.01, 0.85); gtr.add(head2);
     g.add(gtr);
-    neckLocal = V(0,0,0.42).applyEuler(gtr.rotation).add(gtr.position);   // point on the neck the left hand holds
+    neckLocal = V(0,0,0.5).applyEuler(gtr.rotation).add(gtr.position);   // point on the neck the left hand holds
   }
 
   const leftHand = withGuitar ? neckLocal.clone().sub(V(-0.27,1.02,0)) : V(0.07,-0.5,0.5);
@@ -1427,7 +1429,8 @@ function animate(){
     p.lookK += (want - p.lookK) * Math.min(1, dt * p.speed);
     if(p.lookK > 0.01){
       const ang = Math.atan2(player.x - wx, player.z - wz);
-      let local = ang - p.group.rotation.y;
+      const fwd = new THREE.Vector3(0,0,1).applyQuaternion(p.group.quaternion);
+      let local = ang - Math.atan2(fwd.x, fwd.z);
       local = Math.atan2(Math.sin(local), Math.cos(local));
       p.head.rotation.y = THREE.MathUtils.clamp(local, -1.6, 1.6) * p.lookK;
       p.head.rotation.x = -0.1 * p.lookK;
