@@ -2,14 +2,13 @@ import * as THREE from 'three';
 
 // Shared audio state (read and written by main.js)
 export const A = { ac: null, master: null, noiseBuf: null, rainGainNode: null,
-  soundOn: true, guitarOn: true, fireOn: true, birdsOn: true, flash: 0 };
+  soundOn: true, fireOn: true, birdsOn: true, flash: 0 };
 
 // Scene values the audio needs; main.js sets these with setAudioEnv()
 let env = { rain: () => 0, weather: () => '', wind: () => 0, day: () => 1 };
 export function setAudioEnv(e){ env = { ...env, ...e }; }
 
 export const rainVolume = () => 0.05 + (env.rain())*0.28;
-const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
 
 export function startAudio(){
   if(A.ac) return;
@@ -25,7 +24,7 @@ export function startAudio(){
   A.rainGainNode = A.ac.createGain(); A.rainGainNode.gain.value = rainVolume();
   src.connect(hp).connect(lp).connect(A.rainGainNode).connect(A.master);
   src.start();
-  scheduleDrip(); scheduleThunder(); scheduleWaves(); scheduleWind(); crackle(); birdChirp(); guitarPhrase();
+  scheduleDrip(); scheduleThunder(); scheduleWaves(); scheduleWind(); crackle(); birdChirp();
 }
 function scheduleDrip(){
   if(!A.ac) return;
@@ -95,24 +94,5 @@ function birdChirp(){
     }
   }
   setTimeout(birdChirp, 1500 + Math.random()*5000);
-}
-function pluck(f, t, dur, vol){
-  const o = A.ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
-  const lp = A.ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
-  const g = A.ac.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+0.008); g.gain.exponentialRampToValueAtTime(0.0008, t+dur);
-  o.connect(lp).connect(g).connect(A.master); o.start(t); o.stop(t+dur+0.05);
-}
-let guitarIdx = 2;
-function guitarPhrase(){
-  if(!A.ac || !A.guitarOn){ setTimeout(guitarPhrase, 800); return; }
-  const t0 = A.ac.currentTime + 0.05;
-  const n = 6 + Math.floor(Math.random()*5);
-  const steps = [-2,-1,1,2];
-  for(let i=0;i<n;i++){
-    guitarIdx = THREE.MathUtils.clamp(guitarIdx + steps[Math.floor(Math.random()*steps.length)], 0, SCALE.length-1);
-    pluck(SCALE[guitarIdx], t0 + i*0.22, 1.4, 0.10);
-  }
-  setTimeout(guitarPhrase, 4200 + Math.random()*2000);
 }
 

@@ -546,7 +546,7 @@ const foam = new THREE.InstancedMesh(new THREE.CircleGeometry(0.7, 8).rotateX(-M
 }
 
 await report('Campsite & people');
-// ================= campsite: fire, tent, people, guitar =================
+// ================= campsite: fire, tent, people =================
 const campH = getHeight(CAMP.x, CAMP.z);
 const logMat = trunkMat;
 
@@ -703,8 +703,8 @@ tent2.lookAt(CAMP.x, tent2.position.y, CAMP.z);
 scene.add(tent2);
 obstacles.push({ x: TENT2.x, z: TENT2.z, r: 1.9 });
 
-// campsite people, benches and guitarist live in people.js
-const { people, guitarist, BENCH_TOP, BENCH2_TOP } = await buildPeople({ scene, obstacles, getHeight, logMat, makeTex, surfaceTex });
+// campsite people and benches live in people.js
+const { people, BENCH_TOP, BENCH2_TOP } = await buildPeople({ scene, obstacles, getHeight, logMat });
 
 await report('Birds');
 // ================= birds =================
@@ -933,7 +933,6 @@ const rainVal = document.getElementById('rf-rain-val');
 const soundBtn = document.getElementById('rf-sound');
 const weatherSel = document.getElementById('rf-weather');
 const timeSel = document.getElementById('rf-time');
-const guitarBtn = document.getElementById('rf-guitar');
 const fireBtn = document.getElementById('rf-fire');
 const birdsBtn = document.getElementById('rf-birds');
 
@@ -999,11 +998,6 @@ function setSound(on){
   if(A.master) A.master.gain.value = on ? 0.9 : 0;
 }
 soundBtn.addEventListener('click', () => setSound(!A.soundOn));
-guitarBtn.addEventListener('click', () => {
-  A.guitarOn = !A.guitarOn;
-  guitarBtn.textContent = 'Guitar: ' + (A.guitarOn ? 'on' : 'off');
-  guitarBtn.classList.toggle('rf-on', A.guitarOn);
-});
 fireBtn.addEventListener('click', () => {
   A.fireOn = !A.fireOn;
   fireBtn.textContent = 'Fire: ' + (A.fireOn ? 'on' : 'off');
@@ -1202,8 +1196,6 @@ function animate(){
     }
   }
 
-  // guitarist strums while the guitar is on
-  if(guitarist.arm) guitarist.arm.rotation.x = A.guitarOn ? Math.sin(seaT*7)*0.06 : 0;
 
   // birds
   for(const b of birds){
