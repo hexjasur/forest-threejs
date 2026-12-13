@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as CFG from './config.js';
 import { rand, hash, vnoise, fbm, smooth, L } from './noise.js';
 import { PATH_X, getHeight, beachMask, inBeach } from './terrain.js';
+import { A, startAudio, rainVolume, setAudioEnv } from './audio.js';
 const { SEA_Y, ISLAND_R, SHORE_START, FLOOR, FLAT_H, CAMP, TENT, GRAVITY, JUMP_V, EYE_STAND, EYE_CROUCH, TREE_COUNT, ROCK_COUNT, LOG_COUNT, GRASS_COUNT, GRASS_SCALE, FLOWER_COUNT, FOAM_COUNT, BIRD_COUNT, BUTTERFLY_COUNT, FIREFLY_COUNT, SNOW_COUNT, RAIN, RX, LEN, BEACH_ANGLE, BEACH_HALF, BEACH_D } = CFG;
 
 // ================= mount =================
@@ -1004,116 +1005,8 @@ cur.sunI=tgt.sunI; cur.amb=tgt.amb; cur.day=tgt.day; cur.dir.copy(tgt.dir);
 cur.cover=tgt.cover; cur.fogD=tgt.fogD; cur.wind=tgt.wind; cur.snow=tgt.snow;
 
 await report('Sound');
-// ================= audio (Web Audio, no files) =================
-let ac = null, master = null, noiseBuf = null, rainGainNode = null;
-let soundOn = true, guitarOn = true, fireOn = true, birdsOn = true, flash = 0;
-const rainVolume = () => 0.05 + (rainLevel)*0.28;
-const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
-
-function startAudio(){
-  if(ac) return;
-  ac = new (window.AudioContext || window.webkitAudioContext)();
-  master = ac.createGain(); master.gain.value = soundOn ? 0.9 : 0; master.connect(ac.destination);
-  const len = ac.sampleRate * 4;
-  noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
-  const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-  const hp = ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value = 900;
-  const lp = ac.createBiquadFilter(); lp.type='lowpass';  lp.frequency.value = 7500;
-  rainGainNode = ac.createGain(); rainGainNode.gain.value = rainVolume();
-  src.connect(hp).connect(lp).connect(rainGainNode).connect(master);
-  src.start();
-  scheduleDrip(); scheduleThunder(); scheduleWaves(); scheduleWind(); crackle(); birdChirp(); guitarPhrase();
-}
-function scheduleDrip(){
-  if(!ac) return;
-  const t = ac.currentTime, o = ac.createOscillator(); o.type = 'sine';
-  const f = 700 + Math.random()*900;
-  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f*0.6, t+0.12);
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.08, t+0.01); g.gain.exponentialRampToValueAtTime(0.001, t+0.25);
-  o.connect(g).connect(master); o.start(t); o.stop(t+0.3);
-  setTimeout(scheduleDrip, 250 + Math.random()*1500);
-}
-function scheduleWaves(){
-  if(!ac) return;
-  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
-  const lp = ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 500;
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.10, t+1.6); g.gain.linearRampToValueAtTime(0, t+3.2);
-  s.connect(lp).connect(g).connect(master); s.start(t, Math.random()*2, 3.4);
-  setTimeout(scheduleWaves, 2600 + Math.random()*1800);
-}
-function scheduleWind(){
-  if(!ac) return;
-  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
-  const bp = ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 380; bp.Q.value = 0.6;
-  const g = ac.createGain();
-  const amp = 0.03 + 0.05*Math.min(1, cur.wind/2.6);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t+2); g.gain.linearRampToValueAtTime(0, t+4.5);
-  s.connect(bp).connect(g).connect(master); s.start(t, Math.random()*2, 4.5);
-  setTimeout(scheduleWind, 4000 + Math.random()*4000);
-}
-function scheduleThunder(){
-  if(!ac) return;
-  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
-  const lp = ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 160;
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t+0.15); g.gain.exponentialRampToValueAtTime(0.001, t+3.8);
-  s.connect(lp).connect(g).connect(master); s.start(t, Math.random()*2, 4);
-  flash = 1;
-  const storm = weatherKey === 'storm';
-  setTimeout(scheduleThunder, storm ? 5000 + Math.random()*8000 : 22000 + Math.random()*40000);
-}
-function crackle(){
-  if(!ac) return;
-  if(fireOn){
-    const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
-    const bp = ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 1500+Math.random()*2500; bp.Q.value = 1.2;
-    const g = ac.createGain(); const v = 0.05 + Math.random()*0.12;
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.03+Math.random()*0.04);
-    s.connect(bp).connect(g).connect(master); s.start(t, Math.random()*2, 0.1);
-  }
-  setTimeout(crackle, 60 + Math.random()*260);
-}
-function birdChirp(){
-  if(!ac) return;
-  if(birdsOn && cur.day > 0.4 && weatherKey !== 'storm' && weatherKey !== 'rain'){
-    const n = 1 + Math.floor(Math.random()*3);
-    for(let i=0;i<n;i++){
-      const t = ac.currentTime + i*0.18;
-      const o = ac.createOscillator(); o.type = 'sine';
-      const f0 = 2200 + Math.random()*1500;
-      o.frequency.setValueAtTime(f0, t);
-      o.frequency.exponentialRampToValueAtTime(f0*(1.3+Math.random()*0.5), t+0.06);
-      o.frequency.exponentialRampToValueAtTime(f0*0.9, t+0.12);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t+0.01); g.gain.exponentialRampToValueAtTime(0.001, t+0.14);
-      o.connect(g).connect(master); o.start(t); o.stop(t+0.16);
-    }
-  }
-  setTimeout(birdChirp, 1500 + Math.random()*5000);
-}
-function pluck(f, t, dur, vol){
-  const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
-  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+0.008); g.gain.exponentialRampToValueAtTime(0.0008, t+dur);
-  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t+dur+0.05);
-}
-let guitarIdx = 2;
-function guitarPhrase(){
-  if(!ac || !guitarOn){ setTimeout(guitarPhrase, 800); return; }
-  const t0 = ac.currentTime + 0.05;
-  const n = 6 + Math.floor(Math.random()*5);
-  const steps = [-2,-1,1,2];
-  for(let i=0;i<n;i++){
-    guitarIdx = THREE.MathUtils.clamp(guitarIdx + steps[Math.floor(Math.random()*steps.length)], 0, SCALE.length-1);
-    pluck(SCALE[guitarIdx], t0 + i*0.22, 1.4, 0.10);
-  }
-  setTimeout(guitarPhrase, 4200 + Math.random()*2000);
-}
+// audio state and Web Audio helpers live in audio.js
+setAudioEnv({ rain: () => rainLevel, weather: () => weatherKey, wind: () => cur.wind, day: () => cur.day });
 
 await report('Controls');
 // ================= input =================
@@ -1223,7 +1116,7 @@ buildChips(document.getElementById('rf-time'));
 function setRainFromSlider(){
   rainLevel = Number(rainInput.value)/100;
   rainVal.textContent = rainInput.value + '%';
-  if(rainGainNode) rainGainNode.gain.value = rainVolume();
+  if(A.rainGainNode) A.rainGainNode.gain.value = rainVolume();
 }
 rainInput.addEventListener('input', setRainFromSlider);
 
@@ -1237,26 +1130,26 @@ weatherSel.addEventListener('change', () => {
 timeSel.addEventListener('change', () => { timeKey = timeSel.value; refreshTargets(); });
 
 function setSound(on){
-  soundOn = on;
+  A.soundOn = on;
   soundBtn.textContent = 'Sound: ' + (on ? 'on' : 'off');
-  if(!ac) startAudio();
-  if(master) master.gain.value = on ? 0.9 : 0;
+  if(!A.ac) startAudio();
+  if(A.master) A.master.gain.value = on ? 0.9 : 0;
 }
-soundBtn.addEventListener('click', () => setSound(!soundOn));
+soundBtn.addEventListener('click', () => setSound(!A.soundOn));
 guitarBtn.addEventListener('click', () => {
-  guitarOn = !guitarOn;
-  guitarBtn.textContent = 'Guitar: ' + (guitarOn ? 'on' : 'off');
-  guitarBtn.classList.toggle('rf-on', guitarOn);
+  A.guitarOn = !A.guitarOn;
+  guitarBtn.textContent = 'Guitar: ' + (A.guitarOn ? 'on' : 'off');
+  guitarBtn.classList.toggle('rf-on', A.guitarOn);
 });
 fireBtn.addEventListener('click', () => {
-  fireOn = !fireOn;
-  fireBtn.textContent = 'Fire: ' + (fireOn ? 'on' : 'off');
-  fireBtn.classList.toggle('rf-on', fireOn);
+  A.fireOn = !A.fireOn;
+  fireBtn.textContent = 'Fire: ' + (A.fireOn ? 'on' : 'off');
+  fireBtn.classList.toggle('rf-on', A.fireOn);
 });
 birdsBtn.addEventListener('click', () => {
-  birdsOn = !birdsOn;
-  birdsBtn.textContent = 'Birds: ' + (birdsOn ? 'on' : 'off');
-  birdsBtn.classList.toggle('rf-on', birdsOn);
+  A.birdsOn = !A.birdsOn;
+  birdsBtn.textContent = 'Birds: ' + (A.birdsOn ? 'on' : 'off');
+  birdsBtn.classList.toggle('rf-on', A.birdsOn);
 });
 
 document.getElementById('rf-fs').addEventListener('click', () => {
@@ -1546,14 +1439,14 @@ function animate(){
   skyU.uSunDir.value.copy(cur.dir);
   skyU.uCover.value = cur.cover;
   skyU.uTime.value = seaT;
-  skyU.uFlash.value = flash;
+  skyU.uFlash.value = A.flash;
   sky.position.copy(camera.position);
 
   sun.color.copy(cur.sun);
   sun.intensity = cur.sunI * (1 - 0.5*cur.cover);
   sun.position.copy(cur.dir).multiplyScalar(100);
   hemi.color.copy(cur.top).lerp(cur.hor, 0.3);
-  hemi.intensity = cur.amb * (1 - 0.3*cur.cover) + flash*1.2;
+  hemi.intensity = cur.amb * (1 - 0.3*cur.cover) + A.flash*1.2;
   scene.fog.color.copy(cur.fog);
   scene.fog.density = cur.fogD;
 
@@ -1569,8 +1462,8 @@ function animate(){
 
   // campfire
   const flick = 0.85 + 0.15*Math.sin(seaT*17) + 0.1*Math.sin(seaT*31.3);
-  campLight.intensity = (1.4 + 0.5*flick) * (1 + (1 - cur.day)*1.6) * (fireOn ? 1 : 0.3);
-  glow.material.opacity = (0.6 + 0.3*flick) * (fireOn ? 1 : 0.3);
+  campLight.intensity = (1.4 + 0.5*flick) * (1 + (1 - cur.day)*1.6) * (A.fireOn ? 1 : 0.3);
+  glow.material.opacity = (0.6 + 0.3*flick) * (A.fireOn ? 1 : 0.3);
   for(const f of flames){
     const s = 0.75 + 0.45*(0.5 + 0.5*Math.sin(seaT*(6+f.ph) + f.ph));
     f.cone.scale.set(1, s, 1);
@@ -1609,7 +1502,7 @@ function animate(){
   }
 
   // guitarist strums while the guitar is on
-  if(guitarist.arm) guitarist.arm.rotation.x = guitarOn ? Math.sin(seaT*7)*0.06 : 0;
+  if(guitarist.arm) guitarist.arm.rotation.x = A.guitarOn ? Math.sin(seaT*7)*0.06 : 0;
 
   // birds
   for(const b of birds){
@@ -1687,7 +1580,7 @@ function animate(){
 
   updateSplashes(dt);
 
-  if(flash > 0) flash = Math.max(0, flash - dt*2.2);
+  if(A.flash > 0) A.flash = Math.max(0, A.flash - dt*2.2);
 
   renderer.render(scene, camera);
 }
