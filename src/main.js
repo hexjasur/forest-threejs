@@ -556,12 +556,35 @@ function joint(parent, p, r, mat){
 }
 
 // fabric texture for the tent (light speckle + faint weave)
-const fabricTex = makeTex(128, 128, (x,w,h) => {
-  x.fillStyle = '#ffffff'; x.fillRect(0,0,w,h);
-  for(let i=0;i<900;i++){ const v = 200 + (Math.random()*55)|0; x.fillStyle = `rgba(${v},${v},${v},0.35)`; x.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*2, 1); }
-  x.strokeStyle = 'rgba(0,0,0,0.10)'; x.lineWidth = 2;
-  for(let i=0;i<=w;i+=32){ x.beginPath(); x.moveTo(i,0); x.lineTo(i,h); x.stroke(); }
-}, 2, 2);
+// procedural surface: base tone + random speckle, optional weave lines and wood-like streaks
+// (used as a map, so the material colour tints it)
+function surfaceTex(size, o = {}){
+  const { base = 240, spread = 40, speck = 1500, weave = 0, streak = 0, rep = 1 } = o;
+  return makeTex(size, size, (x,w,h) => {
+    x.fillStyle = `rgb(${base},${base},${base})`; x.fillRect(0,0,w,h);
+    for(let i=0;i<speck;i++){
+      const v = (base - Math.random()*spread)|0;
+      x.fillStyle = `rgba(${v},${v},${v},0.5)`;
+      x.fillRect(Math.random()*w, Math.random()*h, 1+Math.random()*2, 1+Math.random()*2);
+    }
+    if(weave){
+      x.strokeStyle = `rgba(0,0,0,${weave})`; x.lineWidth = 1;
+      for(let i=0;i<=w;i+=4){
+        x.beginPath(); x.moveTo(i,0); x.lineTo(i,h); x.stroke();
+        x.beginPath(); x.moveTo(0,i); x.lineTo(w,i); x.stroke();
+      }
+    }
+    for(let i=0;i<streak;i++){
+      const v = (base - Math.random()*spread*1.6)|0;
+      x.strokeStyle = `rgba(${v},${v},${v},0.4)`; x.lineWidth = 1 + Math.random()*2;
+      const yy = Math.random()*h;
+      x.beginPath(); x.moveTo(0,yy);
+      x.bezierCurveTo(w*0.3, yy+(Math.random()-0.5)*12, w*0.6, yy+(Math.random()-0.5)*12, w, yy);
+      x.stroke();
+    }
+  }, rep, rep);
+}
+const fabricTex = surfaceTex(128, { base: 246, spread: 46, speck: 2000, weave: 0.12, streak: 10, rep: 2 });
 const shadowTex = makeTex(64, 64, (x,w,h) => {
   const gr = x.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
   gr.addColorStop(0,'rgba(0,0,0,0.55)'); gr.addColorStop(1,'rgba(0,0,0,0)');
@@ -643,6 +666,12 @@ obstacles.push({ x: TENT2.x, z: TENT2.z, r: 1.9 });
 // people sitting around the fire
 // seated figure: thighs forward on the trunk, shins down, arms resting on the lap
 // the head is a pivot group so the person can glance at the player
+const texSkin  = surfaceTex(128, { base: 246, spread: 26, speck: 1400, rep: 1 });
+const texHair  = surfaceTex(128, { base: 205, spread: 110, speck: 300, streak: 60 });
+const texDenim = surfaceTex(128, { base: 238, spread: 34, speck: 2600, weave: 0.1, rep: 2 });
+const texCloth = surfaceTex(128, { base: 244, spread: 30, speck: 1500, weave: 0.06, rep: 2 });
+const texLeath = surfaceTex(64,  { base: 210, spread: 50, speck: 700 });
+const texWood  = surfaceTex(128, { base: 226, spread: 60, speck: 260, streak: 26 });
 const plaidTex = makeTex(64, 64, (x,w,h) => {
   x.fillStyle = '#ffffff'; x.fillRect(0,0,w,h);
   x.fillStyle = 'rgba(0,0,0,0.16)';
@@ -652,11 +681,11 @@ const plaidTex = makeTex(64, 64, (x,w,h) => {
 });
 function makePerson(shirt, pants, withGuitar, girl){
   const g = new THREE.Group();
-  const shirtM = new THREE.MeshStandardMaterial({color:shirt, roughness:0.9, map: girl ? null : plaidTex});
-  const pantsM = new THREE.MeshStandardMaterial({color:pants, roughness:0.95});
-  const skinM  = new THREE.MeshStandardMaterial({color:0xd9a77e, roughness:0.8});
-  const hairM  = new THREE.MeshStandardMaterial({color: girl ? 0x6a3a22 : 0x2a1d14, roughness:1});
-  const shoeM  = new THREE.MeshStandardMaterial({color:0x2a211a, roughness:0.7});
+  const shirtM = new THREE.MeshStandardMaterial({color:shirt, roughness:0.92, map: girl ? texCloth : plaidTex});
+  const pantsM = new THREE.MeshStandardMaterial({color:pants, roughness:0.95, map: texDenim});
+  const skinM  = new THREE.MeshStandardMaterial({color:0xd9a77e, roughness:0.75, map: texSkin});
+  const hairM  = new THREE.MeshStandardMaterial({color: girl ? 0x6a3a22 : 0x2a1d14, roughness:0.9, map: texHair});
+  const shoeM  = new THREE.MeshStandardMaterial({color:0x2a211a, roughness:0.6, map: texLeath});
   const eyeW = new THREE.MeshStandardMaterial({color:0xf4f1ea, roughness:0.35});
   const eyeD = new THREE.MeshStandardMaterial({color:0x1b130c, roughness:0.3});
   const lipM = new THREE.MeshStandardMaterial({color:0x9a4d42, roughness:0.6});
@@ -711,7 +740,7 @@ function makePerson(shirt, pants, withGuitar, girl){
   let gtr = null, neckLocal = null;
   if(withGuitar){
     // guitar rests on the lap: body flat, neck rising forward and to the side
-    const gm = new THREE.MeshStandardMaterial({color:0x8a4b22, roughness:0.6});
+    const gm = new THREE.MeshStandardMaterial({color:0x8a4b22, roughness:0.55, map: texWood});
     gtr = new THREE.Group();
     // body on the thigh, neck pointing up and to the left (toward the left hand); face normal tilted toward the viewer
     gtr.position.set(0.02, 0.53, 0.4);
