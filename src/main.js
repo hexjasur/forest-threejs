@@ -14,12 +14,15 @@ let entered = false;
 const SEA_Y = -1.2;
 const ISLAND_R = 150;
 const SHORE_START = ISLAND_R - 45;
+// beach: white sand along the whole waterline, plus one open beach area on the south-west coast
+// (no trees, grass or flowers there; the rest of the coast becomes beach later)
+const BEACH_ANGLE = 1.2, BEACH_HALF = 0.5, BEACH_D = 92;
 const FLOOR = -6;
 const FLAT_H = 3.5;
 const CAMP = { x: 12, z: -10 };           // campsite (flattened clearing)
 const TENT = { x: CAMP.x - 5.5, z: CAMP.z - 2 };
 const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
-const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 7000, GRASS_SCALE = 0.25;   // grass clumps; GRASS_SCALE sizes grass.glb
+const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 24000, GRASS_SCALE = 0.25;   // grass clumps; GRASS_SCALE sizes grass.glb
 const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
 const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
 
@@ -54,6 +57,16 @@ function getHeight(x,z){
 }
 
 await report('Renderer');
+// 0..1: how much of this spot is beach (sand band at the waterline + the open beach area)
+function beachMask(x,z){
+  const band = smooth(SEA_Y+2.6, SEA_Y+0.6, getHeight(x,z));
+  const d = Math.hypot(x,z);
+  let a = Math.atan2(z,x) - BEACH_ANGLE; a = Math.atan2(Math.sin(a), Math.cos(a));
+  const arc = (1 - smooth(BEACH_HALF-0.15, BEACH_HALF, Math.abs(a))) * smooth(BEACH_D, BEACH_D+8, d);
+  return Math.max(band, arc);
+}
+const inBeach = (x,z) => beachMask(x,z) > 0.35;
+
 // ================= renderer / scene =================
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -240,8 +253,9 @@ terrainGeo.rotateX(-Math.PI/2);
 {
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count*3);
+  const beachK = new Float32Array(pos.count);
   const cLow = new THREE.Color(0x4e6d33), cMid = new THREE.Color(0x6c8c42), cHigh = new THREE.Color(0x7f7a52);
-  const cSand = new THREE.Color(0xd2c08a), cPath = new THREE.Color(0x8a7350), tmp = new THREE.Color();
+  const cSand = new THREE.Color(0xfbf3df), cPath = new THREE.Color(0x8a7350), tmp = new THREE.Color();
   for(let i=0;i<pos.count;i++){
     const x = pos.getX(i), z = pos.getZ(i);
     const h = getHeight(x,z);
@@ -251,16 +265,25 @@ terrainGeo.rotateX(-Math.PI/2);
        .lerp(cHigh, THREE.MathUtils.clamp((h-6)/18,0,1)*0.5);
     const pd = Math.abs(x - PATH_X(z));
     tmp.lerp(cPath, (1 - smooth(1.4, 2.8, pd)) * 0.75);
-    tmp.lerp(cSand, 1 - smooth(SEA_Y+0.2, SEA_Y+1.6, h));
+    const bk = beachMask(x,z);
+    beachK[i] = bk;
+    tmp.lerp(cSand, bk);
     const j = (vnoise(x*0.9, z*0.9) - 0.5) * 0.08;
     colors[i*3]=tmp.r+j; colors[i*3+1]=tmp.g+j; colors[i*3+2]=tmp.b+j*0.5;
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  terrainGeo.setAttribute('beamK', new THREE.BufferAttribute(beachK,1));
   terrainGeo.computeVertexNormals();
 }
-scene.add(new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({
-  vertexColors:true, map:groundTex, roughness:0.95, metalness:0
-})));
+const terrainMat = new THREE.MeshStandardMaterial({ vertexColors:true, map:groundTex, roughness:0.95, metalness:0 });
+// on the beach the sand colour replaces the grass texture (otherwise the green texture tints the sand)
+terrainMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = 'attribute float beamK;\nvarying float vBeach;\n' +
+    sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBeach = beamK;');
+  sh.fragmentShader = 'varying float vBeach;\n' +
+    sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * 1.35, vBeach);');
+};
+scene.add(new THREE.Mesh(terrainGeo, terrainMat));
 
 await report('Sea');
 // ================= sea =================
@@ -341,7 +364,7 @@ while(forestTrees.length < TREE_TOTAL){
   const a = rand()*Math.PI*2, d = 8 + Math.sqrt(rand())*(SHORE_START - 12);
   const x = Math.cos(a)*d, z = Math.sin(a)*d;
   const y = getHeight(x,z);
-  if(y < SEA_Y + 1.5) continue;
+  if(y < SEA_Y + 1.5 || inBeach(x,z)) continue;
   if(nearCamp(x,z,13)) continue;
   if(Math.abs(x - PATH_X(z)) < 3) continue;
   const k = pickKind();
@@ -375,7 +398,7 @@ await report('Rocks & logs');
   while(placed < ROCK_COUNT){
     const a = rand()*Math.PI*2, d = 6 + Math.sqrt(rand())*(SHORE_START-8);
     const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-    if(y < SEA_Y + 0.5 || nearCamp(x,z,11) || Math.abs(x-PATH_X(z)) < 3) continue;
+    if(y < SEA_Y + 0.5 || inBeach(x,z) || nearCamp(x,z,11) || Math.abs(x-PATH_X(z)) < 3) continue;
     const s = 0.5 + rand()*1.3;
     pos.set(x, y + s*0.15, z);
     q.setFromAxisAngle(Y, rand()*Math.PI*2);
@@ -398,7 +421,7 @@ await report('Rocks & logs');
   while(placed < LOG_COUNT){
     const a = rand()*Math.PI*2, d = 10 + Math.sqrt(rand())*(SHORE_START-14);
     const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-    if(y < SEA_Y + 1 || nearCamp(x,z,12) || Math.abs(x-PATH_X(z)) < 3) continue;
+    if(y < SEA_Y + 1 || inBeach(x,z) || nearCamp(x,z,12) || Math.abs(x-PATH_X(z)) < 3) continue;
     const yaw = rand()*Math.PI*2;
     pos.set(x, y + 0.24, z);
     q.setFromAxisAngle(Y, yaw);
@@ -466,7 +489,7 @@ await report('Grass & flowers');
     tries++;
     const a = rand()*Math.PI*2, d = 2 + Math.sqrt(rand())*(SHORE_START);
     const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-    if(y < SEA_Y + 0.6) continue;
+    if(y < SEA_Y + 0.6 || inBeach(x,z)) continue;
     pos.set(x, y, z);
     q.setFromAxisAngle(Y, rand()*Math.PI*2);
     const s = 0.7 + rand()*0.9;
@@ -495,7 +518,7 @@ await report('Grass & flowers');
     tries++;
     const a = rand()*Math.PI*2, d = 4 + Math.sqrt(rand())*(SHORE_START-6);
     const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-    if(y < SEA_Y + 0.8) continue;
+    if(y < SEA_Y + 0.8 || inBeach(x,z)) continue;
     const f = 0.8 + rand()*0.4;
     pos.set(x, y, z);
     q.setFromAxisAngle(Y, rand()*Math.PI*2);
