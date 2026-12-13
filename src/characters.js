@@ -21,6 +21,16 @@ export async function loadCharacter(name){
   return SkeletonUtils.clone(await cache[url]);
 }
 
+// rotate `bone` in world space so that its own +Y axis (bone to child) points along `dir`
+function aimAxis(bone, dir){
+  const cur = new THREE.Vector3(0, 1, 0).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()));
+  const dq = new THREE.Quaternion().setFromUnitVectors(cur, dir);
+  const newW = dq.multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.copy(parentQ.invert().multiply(newW));
+  bone.updateMatrixWorld(true);
+}
+
 // rotate `bone` in world space so that its direction to `targetWorld` becomes `dir`
 function aimBone(bone, targetWorld, dir){
   const p = bone.getWorldPosition(new THREE.Vector3());
@@ -49,8 +59,8 @@ export function seatCharacter(root){
     foot.parent.updateWorldMatrix(true, false);
     foot.position.copy(foot.parent.worldToLocal(ankle));
     root.updateMatrixWorld(true);
-    // shin: point it down, towards the foot
-    aimBone(lo, foot.getWorldPosition(new THREE.Vector3()), DOWN);
+    // shin: the lower-leg bone has no child bone, so point its own +Y axis down
+    aimAxis(lo, DOWN);
     hipSum += up.getWorldPosition(new THREE.Vector3()).y;
   }
   return { hipY: hipSum / 2, head: b['Head'] };

@@ -1,6 +1,6 @@
 # Forest (Three.js)
 
-An interactive 3D forest walk built with Three.js. Procedural terrain, a sea shore with rain ripples, a campsite with people, a guitarist, a fire, and procedural trees from [`@dgreenheck/ez-tree`](https://github.com/dgreenheck/ez-tree) with built-in wind.
+An interactive 3D forest walk built with Three.js. Procedural terrain, a sea shore with rain ripples, a campsite with people, a fire, and procedural trees from [`@dgreenheck/ez-tree`](https://github.com/dgreenheck/ez-tree) with built-in wind.
 
 ![Start screen](docs/screenshots/start.png)
 ![Campsite close-up](docs/screenshots/camp.png)
@@ -14,10 +14,10 @@ An interactive 3D forest walk built with Three.js. Procedural terrain, a sea sho
 - Weather: Clear, Cloudy, Light rain, Storm, Fog, Snow
 - Time of day: Morning, Noon, Evening, Night
 - Sky with clouds, sun glow, god rays
-- Campsite: two tents, campfire, two benches on a fallen log (1 man + 1 girl each), a guitarist
+- Campsite: two tents, campfire, two benches on a fallen log (1 man + 1 girl each)
 - People randomly turn their heads toward you when you get close
 - Birds, butterflies, fireflies, grass, flowers, rocks, path, shore foam
-- Procedural sound with Web Audio (rain, thunder, waves, wind, fire, birds, guitar)
+- Procedural sound with Web Audio (rain, thunder, waves, wind, fire, birds)
 - Minimap (bottom-left)
 - Desktop and mobile (touch Jump / Crouch buttons)
 
