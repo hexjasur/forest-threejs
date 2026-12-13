@@ -713,8 +713,12 @@ function makePerson(shirt, pants, withGuitar, girl){
     // guitar rests on the lap: body flat, neck rising forward and to the side
     const gm = new THREE.MeshStandardMaterial({color:0x8a4b22, roughness:0.6});
     gtr = new THREE.Group();
+    // body on the thigh, neck pointing up and to the left (toward the left hand); face normal tilted toward the viewer
     gtr.position.set(0.02, 0.53, 0.4);
-    gtr.rotation.set(-0.5, -0.35, 0.1);
+    const gZ = V(-0.67, 0.61, 0.33).normalize();                     // neck direction
+    const gY = V(0, 0.8, 0.6).addScaledVector(gZ, -0.69).normalize(); // body face normal, orthogonal to the neck
+    const gX = new THREE.Vector3().crossVectors(gY, gZ);
+    gtr.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(gX, gY, gZ));
     gtr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.07,20), gm));
     const hole = new THREE.Mesh(new THREE.CircleGeometry(0.06,12), new THREE.MeshStandardMaterial({color:0x1a1008}));
     hole.rotation.x = -Math.PI/2; hole.position.y = 0.037; gtr.add(hole);
@@ -723,7 +727,7 @@ function makePerson(shirt, pants, withGuitar, girl){
     const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.05,0.16), gm);
     head2.position.set(0, 0.01, 0.85); gtr.add(head2);
     g.add(gtr);
-    neckLocal = V(0,0,0.5).applyEuler(gtr.rotation).add(gtr.position);   // point on the neck the left hand holds
+    neckLocal = gtr.position.clone().addScaledVector(gZ, 0.5);   // point on the neck the left hand holds   // point on the neck the left hand holds
   }
 
   const leftHand = withGuitar ? neckLocal.clone().sub(V(-0.27,1.02,0)) : V(0.07,-0.5,0.5);
