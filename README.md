@@ -45,7 +45,7 @@ To mount into an existing page, add a container with the id `rain-forest`:
 
 | Action | Desktop | Mobile |
 | --- | --- | --- |
-| Move | W A S D | Touch joystick area |
+| Move | W A S D | Touch controls |
 | Run | Shift | - |
 | Jump | Space | Jump button |
 | Crouch | C or Ctrl | Crouch button |
@@ -57,7 +57,3 @@ To mount into an existing page, add a container with the id `rain-forest`:
 - [three](https://www.npmjs.com/package/three) 0.187
 - [@dgreenheck/ez-tree](https://www.npmjs.com/package/@dgreenheck/ez-tree) 1.1
 - [Vite](https://vitejs.dev/)
-
-## License
-
-MIT
