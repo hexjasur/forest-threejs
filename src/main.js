@@ -679,7 +679,7 @@ scene.add(tent2);
 obstacles.push({ x: TENT2.x, z: TENT2.z, r: 1.9 });
 
 // campsite people, benches and guitarist live in people.js
-const { people, guitarist, BENCH_TOP, BENCH2_TOP } = buildPeople({ scene, obstacles, getHeight, logMat, makeTex, surfaceTex });
+const { people, guitarist, BENCH_TOP, BENCH2_TOP } = await buildPeople({ scene, obstacles, getHeight, logMat, makeTex, surfaceTex });
 
 await report('Birds');
 // ================= birds =================

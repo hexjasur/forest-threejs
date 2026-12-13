@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { CAMP } from './config.js';
 import { V, limb, joint } from './geom.js';
+import { loadCharacter, seatCharacter, restHeight } from './characters.js';
 
 // Builds the four seated people and the two fallen-log benches around the fire.
 // ctx: { scene, obstacles, getHeight, logMat, makeTex, surfaceTex }
-export function buildPeople(ctx){
+export async function buildPeople(ctx){
   const { scene, obstacles, getHeight, logMat, makeTex, surfaceTex } = ctx;
   const people_out = [];
   const guitarist = { arm: null };
@@ -138,27 +139,47 @@ const BENCH_TOP = makeBench(BENCH_Z);
   const BENCH2_TOP = makeBench(BENCH2_Z);
 
 const PEOPLE = [
-  { bench:'A', x:-0.9, shirt:0xb5483c, pants:0x2d3a4f, guitar:true,  girl:false },
-  { bench:'A', x: 0.6, shirt:0xe89ab8, pants:0x7a3f58, guitar:false, girl:true  },
-  { bench:'B', x:-0.8, shirt:0x3c6fa8, pants:0x3b3326, guitar:false, girl:false },
-  { bench:'B', x: 0.7, shirt:0xf0c24a, pants:0x2d3a4f, guitar:false, girl:true  }
-];
-PEOPLE.forEach(pp => {
-  const isA = pp.bench === 'A';
-  const sz = isA ? BENCH_Z : BENCH2_Z;
-  const sx = CAMP.x + pp.x;
-  const sc = pp.girl ? 0.8 : 1;
-  const seatY = (isA ? BENCH_TOP : BENCH2_TOP) - 0.2*sc;   // sitting on the trunk
-  const person = makePerson(pp.shirt, pp.pants, pp.guitar, pp.girl);
-  person.group.scale.setScalar(sc);
-  person.group.position.set(sx, seatY, sz);
-  person.group.lookAt(CAMP.x, seatY, CAMP.z);
-  scene.add(person.group);
-  obstacles.push({ x: sx, z: sz, r: 0.42*sc + 0.1 });
-  if(pp.guitar) guitarist.arm = person.arm;
-  people_out.push({ group: person.group, head: person.head, wait: 0, lookK: 0, near: false, speed: 0.8 + Math.random()*1.4 });
-});
-
+    { bench:'A', x:-0.9, shirt:0xb5483c, pants:0x2d3a4f, guitar:true,  girl:false },
+    { bench:'A', x: 0.6, shirt:0xe89ab8, pants:0x7a3f58, guitar:false, girl:true,  model:'women_casual' },
+    { bench:'B', x:-0.8, shirt:0x3c6fa8, pants:0x3b3326, guitar:false, girl:false, model:'men_casual' },
+    { bench:'B', x: 0.7, shirt:0xf0c24a, pants:0x2d3a4f, guitar:false, girl:true,  model:'women_adventurer' }
+  ];
+  // a rigged character sitting on the log; null if it cannot load
+  async function makeModelPerson(name, girl){
+    const char = await loadCharacter(name);
+    const h = restHeight(char);
+    const s = (girl ? 1.45 : 1.6) / h;                 // scale to a person's height
+    const info = seatCharacter(char);                  // seated pose, at scale 1
+    char.scale.setScalar(s);
+    char.position.y = 0.12 - s * info.hipY;            // hips sit just above the log top
+    const g = new THREE.Group();
+    g.add(char);
+    return { group: g, arm: null, head: info.head };
+  }
+  for(const pp of PEOPLE){
+    const isA = pp.bench === 'A';
+    const sz = isA ? BENCH_Z : BENCH2_Z;
+    const sx = CAMP.x + pp.x;
+    const sc = pp.girl ? 0.8 : 1;
+    const seatY = isA ? BENCH_TOP : BENCH2_TOP;
+    let person = null;
+    if(pp.model && !pp.guitar){
+      try { person = await makeModelPerson(pp.model, pp.girl); }
+      catch(err){ console.warn('character ' + pp.model + ' not loaded, using the procedural figure', err); }
+    }
+    if(!person){
+      person = makePerson(pp.shirt, pp.pants, pp.guitar, pp.girl);
+      person.group.scale.setScalar(sc);
+      person.group.position.set(sx, seatY - 0.2*sc, sz);   // sitting on the trunk
+    } else {
+      person.group.position.set(sx, seatY, sz);
+    }
+    person.group.lookAt(CAMP.x, person.group.position.y, CAMP.z);
+    scene.add(person.group);
+    obstacles.push({ x: sx, z: sz, r: 0.42*sc + 0.1 });
+    if(pp.guitar) guitarist.arm = person.arm;
+    people_out.push({ group: person.group, head: person.head, wait: 0, lookK: 0, near: false, speed: 0.8 + Math.random()*1.4 });
+  }
 
   return { people: people_out, guitarist, BENCH_TOP, BENCH2_TOP };
 }
