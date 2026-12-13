@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as CFG from './config.js';
+import { rand, hash, vnoise, fbm, smooth, L } from './noise.js';
+import { PATH_X, getHeight, beachMask, inBeach } from './terrain.js';
+const { SEA_Y, ISLAND_R, SHORE_START, FLOOR, FLAT_H, CAMP, TENT, GRAVITY, JUMP_V, EYE_STAND, EYE_CROUCH, TREE_COUNT, ROCK_COUNT, LOG_COUNT, GRASS_COUNT, GRASS_SCALE, FLOWER_COUNT, FOAM_COUNT, BIRD_COUNT, BUTTERFLY_COUNT, FIREFLY_COUNT, SNOW_COUNT, RAIN, RX, LEN, BEACH_ANGLE, BEACH_HALF, BEACH_D } = CFG;
 
 // ================= mount =================
 const host = document.getElementById('forest');
@@ -10,62 +14,8 @@ if (host) { host.appendChild(root); root.classList.add('rf-embed'); }
 
 async function boot(report){
 let entered = false;
-// ================= constants =================
-const SEA_Y = -1.2;
-const ISLAND_R = 150;
-const SHORE_START = ISLAND_R - 45;
-// beach: white sand along the whole waterline, plus one open beach area on the south-west coast
-// (no trees, grass or flowers there; the rest of the coast becomes beach later)
-const BEACH_ANGLE = 1.2, BEACH_HALF = 0.5, BEACH_D = 92;
-const FLOOR = -6;
-const FLAT_H = 3.5;
-const CAMP = { x: 12, z: -10 };           // campsite (flattened clearing)
-const TENT = { x: CAMP.x - 5.5, z: CAMP.z - 2 };
-const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
-const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 24000, GRASS_SCALE = 0.25;   // grass clumps; GRASS_SCALE sizes grass.glb
-const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
-const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
-
-// ================= seeded random + noise =================
-let seed = 7;
-function rand(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-function hash(x,y){ const h = Math.sin(x*127.1 + y*311.7) * 43758.5453; return h - Math.floor(h); }
-function vnoise(x,y){
-  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
-  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
-  const a=hash(xi,yi), b=hash(xi+1,yi), c=hash(xi,yi+1), d=hash(xi+1,yi+1);
-  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v;
-}
-function fbm(x,y){
-  let s=0, a=0.5, f=1;
-  for(let i=0;i<5;i++){ s += a*vnoise(x*f,y*f); f*=2; a*=0.5; }
-  return s;
-}
-const smooth = (a,b,x) => { const t = THREE.MathUtils.clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
-const L = (a,b,k) => a + (b-a)*k;
-
-const PATH_X = z => 18*Math.sin(z*0.025);   // winding path through the forest
-
-function getHeight(x,z){
-  const d = Math.hypot(x,z);
-  const hills = (fbm(x*0.008+50, z*0.008+50) - 0.45) * 46 + (fbm(x*0.05, z*0.05) - 0.5) * 3.5;
-  let h = THREE.MathUtils.lerp(FLAT_H, FLAT_H + hills, smooth(8, 40, d));
-  const dc = Math.hypot(x-CAMP.x, z-CAMP.z);
-  h = THREE.MathUtils.lerp(FLAT_H + 0.2, h, smooth(9, 16, dc));   // flat campsite
-  h = THREE.MathUtils.lerp(h, FLOOR, smooth(SHORE_START, ISLAND_R, d));
-  return h;
-}
-
 await report('Renderer');
-// 0..1: how much of this spot is beach (sand band at the waterline + the open beach area)
-function beachMask(x,z){
-  const band = smooth(SEA_Y+2.6, SEA_Y+0.6, getHeight(x,z));
-  const d = Math.hypot(x,z);
-  let a = Math.atan2(z,x) - BEACH_ANGLE; a = Math.atan2(Math.sin(a), Math.cos(a));
-  const arc = (1 - smooth(BEACH_HALF-0.15, BEACH_HALF, Math.abs(a))) * smooth(BEACH_D, BEACH_D+8, d);
-  return Math.max(band, arc);
-}
-const inBeach = (x,z) => beachMask(x,z) > 0.35;
+
 
 // ================= renderer / scene =================
 const renderer = new THREE.WebGLRenderer({antialias:true});
