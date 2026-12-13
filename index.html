@@ -7,84 +7,131 @@
 <style>
   /* ===== Theme: change these to match your site ===== */
   :root{
-    --rf-bg: rgba(10,22,18,.58);
+    --rf-bg: rgba(10,22,18,.82);
+    --rf-panel: rgba(12,26,20,.9);
     --rf-fg: #eef5f0;
-    --rf-muted: rgba(238,245,240,.68);
+    --rf-muted: rgba(238,245,240,.66);
+    --rf-line: rgba(238,245,240,.12);
     --rf-accent: #8fd3a0;
     --rf-accent-ink: #0c1a12;
-    --rf-radius: 14px;
+    --rf-radius: 16px;
     --rf-font: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     --rf-sky: #9fb4ad;
   }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){ --rf-sky: #1d2a27; }
+  }
+  :root[data-theme="dark"]{ --rf-sky: #1d2a27; }
 
   html,body{margin:0;height:100%;overflow:hidden;background:var(--rf-sky)}
   .rf-root{position:fixed;inset:0;overflow:hidden;background:var(--rf-sky);font-family:var(--rf-font);color:var(--rf-fg);user-select:none;-webkit-user-select:none}
   .rf-root.rf-embed{position:relative;width:100%;height:100%;border-radius:var(--rf-radius)}
   .rf-root canvas.rf-gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .rf-root.rf-locked canvas.rf-gl{cursor:none}
+  [hidden]{display:none !important}
 
-  .rf-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    background:radial-gradient(ellipse at center,rgba(10,22,18,.35),rgba(10,22,18,.82));text-align:center;padding:24px;box-sizing:border-box;z-index:5;transition:opacity .6s ease}
+  /* ===== start / loading screen ===== */
+  .rf-start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;z-index:5;
+    background:radial-gradient(ellipse at 30% 20%,rgba(143,211,160,.18),transparent 55%),radial-gradient(ellipse at center,rgba(10,22,18,.25),rgba(10,22,18,.85));
+    transition:opacity .6s ease}
   .rf-start.rf-hidden{opacity:0;pointer-events:none}
-  .rf-kicker{font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--rf-accent)}
-  .rf-title{margin:0;font-size:clamp(30px,6vw,64px);font-weight:300;letter-spacing:.04em}
-  .rf-sub{margin:0;color:var(--rf-muted);font-size:clamp(13px,2vw,16px);max-width:38ch;line-height:1.6}
+  .rf-card{width:min(440px,100%);box-sizing:border-box;padding:34px 30px 28px;text-align:center;border-radius:22px;
+    background:var(--rf-panel);border:1px solid var(--rf-line);box-shadow:0 30px 80px rgba(0,0,0,.4);
+}
+  .rf-kicker{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--rf-accent)}
+  .rf-title{margin:10px 0 8px;font-size:clamp(34px,6vw,56px);font-weight:300;letter-spacing:.04em;line-height:1.05}
+  .rf-sub{margin:0 auto 22px;color:var(--rf-muted);font-size:14px;max-width:34ch;line-height:1.6}
 
-  .rf-btn{appearance:none;border:1px solid rgba(238,245,240,.22);background:rgba(238,245,240,.06);color:var(--rf-fg);
-    font:inherit;font-size:14px;padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .2s,transform .15s,border-color .2s}
+  .rf-load{display:flex;flex-direction:column;align-items:center;gap:14px;margin:6px 0 22px}
+  .rf-bar{width:100%;height:6px;border-radius:99px;background:rgba(238,245,240,.1);overflow:hidden}
+  .rf-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#5fb579,var(--rf-accent));transition:width .35s ease;box-shadow:0 0 14px rgba(143,211,160,.6)}
+  .rf-step{font-size:13px;color:var(--rf-muted);min-height:1.2em;font-variant-numeric:tabular-nums}
+  .rf-tip{font-size:13px;color:var(--rf-fg);opacity:.9;min-height:2.6em;display:flex;align-items:center;justify-content:center;transition:opacity .35s ease}
+  .rf-tip.rf-fade{opacity:0}
+  .rf-tip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rf-accent);margin-right:10px;flex:0 0 auto;box-shadow:0 0 10px var(--rf-accent)}
+
+  .rf-btn{appearance:none;border:1px solid rgba(238,245,240,.2);background:rgba(238,245,240,.06);color:var(--rf-fg);
+    font:inherit;font-size:14px;padding:10px 18px;border-radius:999px;cursor:pointer;transition:background .2s,transform .15s,border-color .2s,opacity .2s}
   .rf-btn:hover{background:rgba(238,245,240,.14);border-color:rgba(238,245,240,.4)}
   .rf-btn:active{transform:scale(.97)}
-  .rf-btn.rf-primary{background:var(--rf-accent);color:var(--rf-accent-ink);border-color:transparent;font-weight:600;padding:12px 28px}
+  .rf-btn:disabled{opacity:.6;cursor:default}
+  .rf-btn.rf-primary{background:var(--rf-accent);color:var(--rf-accent-ink);border-color:transparent;font-weight:600;padding:13px 32px;width:100%;box-sizing:border-box;box-shadow:0 8px 24px rgba(143,211,160,.25)}
   .rf-btn.rf-primary:hover{background:#a6e5b6}
-  .rf-btn.rf-on{background:rgba(143,211,160,.25);border-color:rgba(143,211,160,.6)}
-  .rf-btn:focus-visible,.rf-menu select:focus-visible,.rf-menu input:focus-visible{outline:2px solid var(--rf-accent);outline-offset:2px}
+  .rf-btn.rf-primary:disabled{background:rgba(143,211,160,.45);color:var(--rf-accent-ink);box-shadow:none}
+  .rf-btn:focus-visible,.rf-menu button:focus-visible,.rf-menu input:focus-visible{outline:2px solid var(--rf-accent);outline-offset:2px}
 
-  .rf-toggle{position:absolute;top:14px;left:14px;z-index:4;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:var(--rf-bg)}
-  .rf-menu{position:absolute;top:58px;left:14px;width:min(290px,calc(100% - 28px));max-height:calc(100% - 80px);overflow:auto;box-sizing:border-box;padding:16px;
-    background:var(--rf-bg);border:1px solid rgba(238,245,240,.12);border-radius:var(--rf-radius);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:4;
+  /* ===== top-left toggle ===== */
+  .rf-toggle{position:absolute;top:14px;left:14px;z-index:4;padding:9px 16px;background:var(--rf-bg);font-size:13px}
+
+  /* ===== menu ===== */
+  .rf-menu{position:absolute;top:58px;left:14px;width:min(300px,calc(100% - 28px));max-height:calc(100% - 80px);overflow:auto;box-sizing:border-box;padding:18px;
+    background:var(--rf-panel);border:1px solid var(--rf-line);border-radius:var(--rf-radius);box-shadow:0 20px 50px rgba(0,0,0,.35);
+    z-index:4;
     transform-origin:top left;transition:opacity .25s ease,transform .25s ease}
   .rf-menu:not(.rf-open){opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none}
-  .rf-menu h2{margin:0 0 4px;font-size:15px;font-weight:600;letter-spacing:.04em}
-  .rf-menu .rf-meta{margin:0 0 6px;font-size:12px;color:var(--rf-muted)}
-  .rf-row{display:flex;flex-direction:column;gap:6px;margin-top:12px}
-  .rf-row label{font-size:12px;color:var(--rf-muted);display:flex;justify-content:space-between}
-  .rf-menu input[type=range]{width:100%;accent-color:var(--rf-accent)}
-  .rf-menu select{appearance:none;width:100%;padding:8px 10px;border-radius:10px;border:1px solid rgba(238,245,240,.2);background:rgba(10,22,18,.6);color:var(--rf-fg);font:inherit;font-size:13px}
-  .rf-menu select option{background:#14241c;color:var(--rf-fg)}
-  .rf-stack{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-  .rf-menu details{margin-top:12px;font-size:12px;color:var(--rf-muted);line-height:1.7}
-  .rf-menu summary{cursor:pointer;color:var(--rf-fg)}
+  .rf-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+  .rf-menu h2{margin:0;font-size:16px;font-weight:600;letter-spacing:.03em}
+  .rf-menu .rf-meta{margin:0 0 4px;font-size:12px;color:var(--rf-muted)}
+  .rf-sec{margin-top:16px}
+  .rf-sec > .rf-lbl{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--rf-muted);margin-bottom:8px}
+  .rf-sec > .rf-lbl b{color:var(--rf-accent);font-weight:600;letter-spacing:.04em;text-transform:none}
+  .rf-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .rf-chip{appearance:none;border:1px solid var(--rf-line);background:rgba(238,245,240,.05);color:var(--rf-fg);font:inherit;font-size:12.5px;
+    padding:7px 12px;border-radius:999px;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+  .rf-chip:hover{border-color:rgba(238,245,240,.35)}
+  .rf-chip.rf-on{background:var(--rf-accent);color:var(--rf-accent-ink);border-color:transparent;font-weight:600}
+  .rf-menu input[type=range]{width:100%;margin:2px 0 0;accent-color:var(--rf-accent)}
+  .rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rf-grid .rf-btn{width:100%;box-sizing:border-box;padding:9px 10px;font-size:13px;text-align:center}
+  .rf-grid .rf-btn.rf-on{background:rgba(143,211,160,.2);border-color:rgba(143,211,160,.55)}
+  .rf-grid .rf-btn.rf-primary{grid-column:1 / -1;padding:11px}
+  .rf-menu details{margin-top:16px;font-size:12px;color:var(--rf-muted);line-height:1.9;border-top:1px solid var(--rf-line);padding-top:12px}
+  .rf-menu summary{cursor:pointer;color:var(--rf-fg);list-style:none}
+  .rf-menu summary::-webkit-details-marker{display:none}
+  .rf-menu summary::after{content:"+";float:right;color:var(--rf-accent)}
+  .rf-menu details[open] summary::after{content:"–"}
   .rf-menu kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid rgba(238,245,240,.3);background:rgba(238,245,240,.08)}
 
+  /* ===== minimap ===== */
   .rf-map{position:absolute;left:14px;bottom:14px;width:110px;height:110px;border-radius:50%;z-index:4;pointer-events:none;
     border:1px solid rgba(238,245,240,.25);box-shadow:0 4px 18px rgba(0,0,0,.35);background:rgba(10,22,18,.4)}
   @media (max-width:600px){ .rf-map{width:84px;height:84px;left:10px;bottom:10px} }
+  .rf-root:has(.rf-menu.rf-open) .rf-map{opacity:0;transition:opacity .2s ease}
+
+  /* ===== touch ===== */
   .rf-touch{display:none;position:absolute;right:16px;bottom:16px;gap:12px;z-index:4}
   .rf-touch .rf-btn{width:76px;height:76px;padding:0;border-radius:50%;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
   @media (pointer:coarse){ .rf-touch{display:flex} }
-  @media (max-width:600px){ .rf-menu{width:min(250px,calc(100% - 28px))} }
+  @media (max-width:600px){ .rf-menu{width:min(270px,calc(100% - 28px))} .rf-card{padding:26px 20px 22px} }
 </style>
 </head>
 <body>
 
 <div class="rf-root" id="rf-root">
   <div class="rf-start" id="rf-start">
-    <div class="rf-kicker">Interactive scene</div>
-    <h1 class="rf-title">Rain Forest</h1>
-    <p class="rf-sub">A forest camp at the edge of the sea. Guitar, a fire and rain. Click to enter, and sound will start.</p>
-    <button class="rf-btn rf-primary" id="rf-enter">Enter the forest</button>
+    <div class="rf-card">
+      <div class="rf-kicker">Interactive scene</div>
+      <h1 class="rf-title">Rain Forest</h1>
+      <p class="rf-sub" id="rf-sub">A forest camp at the edge of the sea. Guitar, a fire and the rain. The scene loads first, then sound starts when you enter.</p>
+      <div class="rf-load" id="rf-load" hidden>
+        <div class="rf-bar"><i id="rf-bar-fill"></i></div>
+        <div class="rf-step" id="rf-step">Preparing…</div>
+        <div class="rf-tip" id="rf-tip"></div>
+      </div>
+      <button class="rf-btn rf-primary" id="rf-enter">Start</button>
+    </div>
   </div>
 
   <button class="rf-btn rf-toggle" id="rf-toggle" aria-expanded="false">Menu</button>
   <canvas class="rf-map" id="rf-map" width="300" height="300" aria-label="Minimap"></canvas>
 
   <nav class="rf-menu" id="rf-menu" aria-label="Scene menu">
-    <h2>Rain Forest</h2>
+    <div class="rf-head"><h2>Rain Forest</h2></div>
     <p class="rf-meta">Weather, time and sound</p>
 
-    <div class="rf-row">
-      <label for="rf-weather">Weather</label>
-      <select id="rf-weather">
+    <div class="rf-sec">
+      <div class="rf-lbl">Weather</div>
+      <select id="rf-weather" aria-label="Weather">
         <option value="clear">Clear</option>
         <option value="cloudy">Cloudy</option>
         <option value="rain" selected>Light rain</option>
@@ -94,9 +141,9 @@
       </select>
     </div>
 
-    <div class="rf-row">
-      <label for="rf-time">Time of day</label>
-      <select id="rf-time">
+    <div class="rf-sec">
+      <div class="rf-lbl">Time of day</div>
+      <select id="rf-time" aria-label="Time of day">
         <option value="morning">Morning</option>
         <option value="noon" selected>Noon</option>
         <option value="evening">Evening</option>
@@ -104,28 +151,28 @@
       </select>
     </div>
 
-    <div class="rf-row">
-      <label for="rf-rain">Rain intensity <span id="rf-rain-val">55%</span></label>
-      <input type="range" id="rf-rain" min="0" max="100" value="55">
+    <div class="rf-sec">
+      <div class="rf-lbl">Rain <b id="rf-rain-val">55%</b></div>
+      <input type="range" id="rf-rain" min="0" max="100" value="55" aria-label="Rain intensity">
     </div>
 
-    <div class="rf-stack">
-      <button class="rf-btn rf-on" id="rf-guitar">Guitar: on</button>
-      <button class="rf-btn rf-on" id="rf-fire">Fire: on</button>
-      <button class="rf-btn rf-on" id="rf-birds">Birds: on</button>
-    </div>
-
-    <div class="rf-stack">
-      <button class="rf-btn" id="rf-sound">Sound: on</button>
-      <button class="rf-btn" id="rf-fs">Fullscreen</button>
-      <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
+    <div class="rf-sec">
+      <div class="rf-lbl">Scene</div>
+      <div class="rf-grid">
+        <button class="rf-btn rf-on" id="rf-guitar">Guitar: on</button>
+        <button class="rf-btn rf-on" id="rf-fire">Fire: on</button>
+        <button class="rf-btn rf-on" id="rf-birds">Birds: on</button>
+        <button class="rf-btn" id="rf-sound">Sound: on</button>
+        <button class="rf-btn" id="rf-fs">Fullscreen</button>
+        <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
+      </div>
     </div>
 
     <details>
       <summary>Controls</summary>
       <div>
         <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move<br>
-        Mouse drag: look around<br>
+        Mouse: look around (click the scene to lock it)<br>
         <kbd>Shift</kbd> run<br>
         <kbd>Space</kbd> jump<br>
         <kbd>C</kbd> or <kbd>Ctrl</kbd> crouch<br>
