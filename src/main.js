@@ -1,0 +1,1389 @@
+import * as THREE from 'three';
+import { Tree } from '@dgreenheck/ez-tree';
+
+// ================= mount =================
+const host = document.getElementById('rain-forest');
+const root = document.getElementById('rf-root');
+if (host) { host.appendChild(root); root.classList.add('rf-embed'); }
+
+// ================= constants =================
+const SEA_Y = -1.2;
+const ISLAND_R = 150;
+const SHORE_START = ISLAND_R - 45;
+const FLOOR = -6;
+const FLAT_H = 3.5;
+const CAMP = { x: 12, z: -10 };           // campsite (flattened clearing)
+const TENT = { x: CAMP.x - 5.5, z: CAMP.z - 2 };
+const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
+const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 9000;
+const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
+const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
+
+// ================= seeded random + noise =================
+let seed = 7;
+function rand(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+function hash(x,y){ const h = Math.sin(x*127.1 + y*311.7) * 43758.5453; return h - Math.floor(h); }
+function vnoise(x,y){
+  const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
+  const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi), b=hash(xi+1,yi), c=hash(xi,yi+1), d=hash(xi+1,yi+1);
+  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v;
+}
+function fbm(x,y){
+  let s=0, a=0.5, f=1;
+  for(let i=0;i<5;i++){ s += a*vnoise(x*f,y*f); f*=2; a*=0.5; }
+  return s;
+}
+const smooth = (a,b,x) => { const t = THREE.MathUtils.clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+const L = (a,b,k) => a + (b-a)*k;
+
+const PATH_X = z => 18*Math.sin(z*0.025);   // winding path through the forest
+
+function getHeight(x,z){
+  const d = Math.hypot(x,z);
+  const hills = (fbm(x*0.008+50, z*0.008+50) - 0.45) * 46 + (fbm(x*0.05, z*0.05) - 0.5) * 3.5;
+  let h = THREE.MathUtils.lerp(FLAT_H, FLAT_H + hills, smooth(8, 40, d));
+  const dc = Math.hypot(x-CAMP.x, z-CAMP.z);
+  h = THREE.MathUtils.lerp(FLAT_H + 0.2, h, smooth(9, 16, dc));   // flat campsite
+  h = THREE.MathUtils.lerp(h, FLOOR, smooth(SHORE_START, ISLAND_R, d));
+  return h;
+}
+
+// ================= renderer / scene =================
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.domElement.classList.add('rf-gl');
+root.insertBefore(renderer.domElement, root.firstChild);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x9fb4ad, 0.0065);
+
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
+camera.rotation.order = 'YXZ';
+
+function resize(){
+  const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = w + 'px';
+  renderer.domElement.style.height = h + 'px';
+  camera.aspect = w / h;
+  camera.fov = camera.aspect < 1 ? 74 : 60;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(root);
+resize();
+
+const hemi = new THREE.HemisphereLight(0xcfe0d6, 0x3a3a24, 0.95);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4df, 0.9);
+scene.add(sun);
+
+// campfire light
+const campLight = new THREE.PointLight(0xff8a3a, 1.5, 18, 1.4);
+campLight.position.set(CAMP.x, getHeight(CAMP.x, CAMP.z) + 1.0, CAMP.z);
+scene.add(campLight);
+
+// ================= sky dome (gradient, sun glow, clouds) =================
+const skyU = {
+  uTop:{value:new THREE.Color()}, uHor:{value:new THREE.Color()}, uSunCol:{value:new THREE.Color()},
+  uSunI:{value:1}, uSunDir:{value:new THREE.Vector3(0,1,0)}, uCover:{value:0.3},
+  uTime:{value:0}, uFlash:{value:0}
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(800, 32, 16),
+  new THREE.ShaderMaterial({
+    uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }`,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunCol;
+      uniform float uSunI; uniform vec3 uSunDir; uniform float uCover;
+      uniform float uTime; uniform float uFlash;
+      varying vec3 vDir;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h(i), h(i+vec2(1.0,0.0)), f.x), mix(h(i+vec2(0.0,1.0)), h(i+vec2(1.0,1.0)), f.x), f.y);
+      }
+      float fbm(vec2 p){
+        float s = 0.0, a = 0.5;
+        for(int i=0;i<5;i++){ s += a*n(p); p *= 2.02; a *= 0.5; }
+        return s;
+      }
+      void main(){
+        vec3 d = normalize(vDir);
+        float up = clamp(d.y, 0.0, 1.0);
+        vec3 col = mix(uHor, uTop, pow(up, 0.55));
+        if(d.y < 0.0) col = uHor*0.9;
+        float sd = max(dot(d, normalize(uSunDir)), 0.0);
+        col += uSunCol * (pow(sd, 6.0)*0.35 + pow(sd, 300.0)*1.8) * uSunI;
+        if(d.y > 0.02){
+          vec2 p = d.xz/(d.y+0.12)*1.6 + vec2(uTime*0.015, 0.0);
+          float c = fbm(p);
+          float cl = smoothstep(1.0-uCover, 1.0-uCover+0.25, c);
+          vec3 cc = mix(uHor, vec3(1.0), 0.75) * (0.55 + 0.45*uSunI);
+          col = mix(col, cc, cl*0.9*smoothstep(0.02, 0.25, d.y));
+        }
+        col += uFlash * vec3(0.5, 0.55, 0.7);
+        gl_FragColor = vec4(pow(col, vec3(1.0/2.2)), 1.0);
+      }`
+  })
+);
+sky.renderOrder = -1;
+sky.frustumCulled = false;
+scene.add(sky);
+
+// ================= textures =================
+function wrapDraw(g, w, h, x, y, fn){
+  for(const ox of [-w,0,w]) for(const oy of [-h,0,h]) fn(x+ox, y+oy);
+}
+function makeTex(w,h,draw,repX=1,repY=1){
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const groundTex = makeTex(512,512,(g,w,h)=>{
+  g.fillStyle='#4d7032'; g.fillRect(0,0,w,h);
+  for(let i=0;i<3500;i++){
+    const x=rand()*w, y=rand()*h, r=1+rand()*5, Lk=rand();
+    g.fillStyle = Lk<0.35 ? `rgba(30,55,22,${0.25+rand()*0.35})`
+                : Lk<0.75 ? `rgba(110,150,62,${0.2+rand()*0.3})`
+                : Lk<0.9  ? `rgba(92,70,42,${0.15+rand()*0.2})`
+                :           `rgba(170,160,90,${0.12+rand()*0.2})`;
+    wrapDraw(g,w,h,x,y,(xx,yy)=>{ g.beginPath(); g.ellipse(xx,yy,r,r*0.6,rand()*Math.PI,0,Math.PI*2); g.fill(); });
+  }
+  g.lineCap='round';
+  for(let i=0;i<1400;i++){
+    const x=rand()*w, y=rand()*h, a=-Math.PI/2+(rand()-0.5)*0.8, Ln=4+rand()*9;
+    g.strokeStyle = rand()<0.5 ? 'rgba(40,80,28,0.55)' : 'rgba(140,180,80,0.45)';
+    g.lineWidth = 0.8 + rand()*0.8;
+    wrapDraw(g,w,h,x,y,(xx,yy)=>{ g.beginPath(); g.moveTo(xx,yy); g.lineTo(xx+Math.cos(a)*Ln, yy+Math.sin(a)*Ln); g.stroke(); });
+  }
+}, 40, 40);
+
+const barkTex = makeTex(256,256,(g,w,h)=>{
+  g.fillStyle='#5b4632'; g.fillRect(0,0,w,h);
+  for(let i=0;i<260;i++){
+    const x=rand()*w, bw=1+rand()*4, y=rand()*h, bh=30+rand()*140;
+    g.fillStyle = rand()<0.55 ? `rgba(20,12,6,${0.35+rand()*0.4})` : `rgba(160,124,88,${0.15+rand()*0.25})`;
+    g.fillRect(x,y,bw,bh); g.fillRect(x,y-h,bw,bh); g.fillRect(x,y+h,bw,bh);
+  }
+  for(let i=0;i<120;i++){
+    const x=rand()*w, y=rand()*h;
+    g.strokeStyle='rgba(15,8,4,0.55)'; g.lineWidth=1+rand();
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+(rand()-0.5)*12, y+6+rand()*10); g.stroke();
+  }
+}, 1, 2);
+
+const leafTex = makeTex(128,128,(g,w,h)=>{
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#ffffff';
+  g.beginPath(); g.moveTo(64,4); g.quadraticCurveTo(122,46,64,124); g.quadraticCurveTo(6,46,64,4); g.fill();
+  g.strokeStyle='rgba(0,0,0,0.28)'; g.lineWidth=2;
+  g.beginPath(); g.moveTo(64,10); g.lineTo(64,116); g.stroke();
+  g.lineWidth=1;
+  for(let i=0;i<7;i++){
+    const y=26+i*12;
+    g.beginPath(); g.moveTo(64,y); g.lineTo(34,y-14); g.moveTo(64,y); g.lineTo(94,y-14); g.stroke();
+  }
+});
+
+const grassTex = makeTex(64,128,(g,w,h)=>{
+  g.clearRect(0,0,w,h);
+  g.fillStyle='#ffffff';
+  g.beginPath(); g.moveTo(4,128); g.quadraticCurveTo(20,60,32,0); g.quadraticCurveTo(44,60,60,128); g.closePath(); g.fill();
+});
+
+const glowTex = makeTex(128,128,(g,w,h)=>{
+  const gr = g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+  gr.addColorStop(0,'rgba(255,255,255,1)');
+  gr.addColorStop(0.3,'rgba(255,255,255,0.35)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+});
+
+const waterTex = makeTex(256,256,(g,w,h)=>{
+  g.fillStyle='#808080'; g.fillRect(0,0,w,h);
+  for(let i=0;i<700;i++){
+    const x=rand()*w, y=rand()*h, r=2+rand()*14, v = rand()<0.5 ? 40 : 220;
+    wrapDraw(g,w,h,x,y,(xx,yy)=>{
+      const gr=g.createRadialGradient(xx,yy,0,xx,yy,r);
+      gr.addColorStop(0,`rgba(${v},${v},${v},0.5)`); gr.addColorStop(1,'rgba(128,128,128,0)');
+      g.fillStyle=gr; g.beginPath(); g.arc(xx,yy,r,0,Math.PI*2); g.fill();
+    });
+  }
+}, 10, 10);
+waterTex.colorSpace = THREE.NoColorSpace;   // bump map: keep linear
+
+// ================= terrain (with path) =================
+const terrainGeo = new THREE.PlaneGeometry(420, 420, 260, 260);
+terrainGeo.rotateX(-Math.PI/2);
+{
+  const pos = terrainGeo.attributes.position;
+  const colors = new Float32Array(pos.count*3);
+  const cLow = new THREE.Color(0x4e6d33), cMid = new THREE.Color(0x6c8c42), cHigh = new THREE.Color(0x7f7a52);
+  const cSand = new THREE.Color(0xd2c08a), cPath = new THREE.Color(0x8a7350), tmp = new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x = pos.getX(i), z = pos.getZ(i);
+    const h = getHeight(x,z);
+    pos.setY(i, h);
+    const n = fbm(x*0.05+100, z*0.05+100);
+    tmp.copy(cLow).lerp(cMid, THREE.MathUtils.clamp(n*1.5,0,1))
+       .lerp(cHigh, THREE.MathUtils.clamp((h-6)/18,0,1)*0.5);
+    const pd = Math.abs(x - PATH_X(z));
+    tmp.lerp(cPath, (1 - smooth(1.4, 2.8, pd)) * 0.75);
+    tmp.lerp(cSand, 1 - smooth(SEA_Y+0.2, SEA_Y+1.6, h));
+    const j = (vnoise(x*0.9, z*0.9) - 0.5) * 0.08;
+    colors[i*3]=tmp.r+j; colors[i*3+1]=tmp.g+j; colors[i*3+2]=tmp.b+j*0.5;
+  }
+  terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  terrainGeo.computeVertexNormals();
+}
+scene.add(new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({
+  vertexColors:true, map:groundTex, roughness:0.95, metalness:0
+})));
+
+// ================= sea =================
+const seaGeo = new THREE.PlaneGeometry(1400, 1400, 120, 120);
+seaGeo.rotateX(-Math.PI/2);
+const seaBase = Float32Array.from(seaGeo.attributes.position.array);
+const seaMat = new THREE.MeshStandardMaterial({
+  color: 0x2a6a74, roughness: 0.08, metalness: 0.1,
+  bumpMap: waterTex, bumpScale: 1.2, transparent: true, opacity: 0.94
+});
+const sea = new THREE.Mesh(seaGeo, seaMat);
+sea.position.y = SEA_Y;
+scene.add(sea);
+
+// ================= wind (vertex shader) =================
+const windUniform = { value: 0 };
+const windAmt = { value: 0.5 };
+function addWind(mat){
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = windUniform;
+    shader.uniforms.uWindAmt = windAmt;
+    shader.vertexShader = 'uniform float uTime;\nuniform float uWindAmt;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>
+       float wH = max(position.y, 0.0);
+       float wPh = 0.0;
+       #ifdef USE_INSTANCING
+       wPh = instanceMatrix[3][0]*0.35 + instanceMatrix[3][2]*0.27;
+       #endif
+       float wS = sin(uTime*1.4 + wPh) + 0.5*sin(uTime*3.1 + wPh*2.1);
+       transformed.x += wS * 0.03 * wH * uWindAmt;
+       transformed.z += wS * 0.012 * wH * uWindAmt;`);
+  };
+  return mat;
+}
+
+// ================= obstacles (for collision) =================
+const obstacles = [];   // {x,z,r}
+function nearCamp(x,z,r){ return Math.hypot(x-CAMP.x, z-CAMP.z) < r; }
+
+// ================= trees (ez-tree, procedural, with built-in wind) =================
+const Y = new THREE.Vector3(0, 1, 0);
+const ONE = new THREE.Vector3(1, 1, 1);
+const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, bumpMap: barkTex, bumpScale: 2.5, roughness: 0.95 });
+
+// tree kinds: one generated base tree each; forest trees are cheap clones that share geometry + material
+const TREE_KINDS = [
+  { preset: 'Oak Medium',   seed: 101, r: 0.45, w: 3, sc: 0.42 },
+  { preset: 'Oak Large',    seed: 202, r: 0.5,  w: 1, sc: 0.38 },
+  { preset: 'Ash Medium',   seed: 303, r: 0.4,  w: 2, sc: 0.42 },
+  { preset: 'Aspen Medium', seed: 404, r: 0.3,  w: 2, sc: 0.42 },
+  { preset: 'Pine Medium',  seed: 505, r: 0.35, w: 2, sc: 0.42 },
+  { preset: 'Bush 1',       seed: 606, r: 0.2,  w: 1, sc: 0.8  }
+];
+const kindBases = TREE_KINDS.map(k => {
+  const t = new Tree();
+  t.loadPreset(k.preset);
+  t.options.seed = k.seed;
+  t.generate();
+  return t;
+});
+const WEIGHT_SUM = TREE_KINDS.reduce((a, k) => a + k.w, 0);
+function pickKind(){
+  let r = rand() * WEIGHT_SUM;
+  for(let i = 0; i < TREE_KINDS.length; i++){
+    r -= TREE_KINDS[i].w;
+    if(r <= 0) return i;
+  }
+  return 0;
+}
+
+const forestTrees = [];   // {x, z} for minimap
+const TREE_TOTAL = 200;
+while(forestTrees.length < TREE_TOTAL){
+  const a = rand()*Math.PI*2, d = 8 + Math.sqrt(rand())*(SHORE_START - 12);
+  const x = Math.cos(a)*d, z = Math.sin(a)*d;
+  const y = getHeight(x,z);
+  if(y < SEA_Y + 1.5) continue;
+  if(nearCamp(x,z,13)) continue;
+  if(Math.abs(x - PATH_X(z)) < 3) continue;
+  const k = pickKind();
+  const s = TREE_KINDS[k].sc * (0.85 + rand()*0.3);
+  const r = TREE_KINDS[k].r * s;
+  const inst = kindBases[k].clone(true);
+  inst.position.set(x, y, z);
+  inst.rotation.y = rand()*Math.PI*2;
+  inst.scale.setScalar(s);
+  scene.add(inst);
+  forestTrees.push({ x, z });
+  obstacles.push({ x, z, r });
+}
+
+// ================= rocks & fallen logs =================
+{
+  const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+  const p = rockGeo.attributes.position, vtx = new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+    vtx.fromBufferAttribute(p,i);
+    const k = 0.8 + 0.4*vnoise(vtx.x*2.3+i*0.01, vtx.z*2.3);
+    p.setXYZ(i, vtx.x*k, vtx.y*k*0.7, vtx.z*k);
+  }
+  rockGeo.computeVertexNormals();
+  const rockMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:1, flatShading:true });
+  const rocks = new THREE.InstancedMesh(rockGeo, rockMat, ROCK_COUNT);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), c = new THREE.Color();
+  let placed = 0;
+  while(placed < ROCK_COUNT){
+    const a = rand()*Math.PI*2, d = 6 + Math.sqrt(rand())*(SHORE_START-8);
+    const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
+    if(y < SEA_Y + 0.5 || nearCamp(x,z,11) || Math.abs(x-PATH_X(z)) < 3) continue;
+    const s = 0.5 + rand()*1.3;
+    pos.set(x, y + s*0.15, z);
+    q.setFromAxisAngle(Y, rand()*Math.PI*2);
+    sc.set(s, s*0.7, s);
+    m.compose(pos, q, sc);
+    rocks.setMatrixAt(placed, m);
+    c.setHSL(0.1+rand()*0.05, 0.08, 0.38+rand()*0.2);
+    rocks.setColorAt(placed, c);
+    obstacles.push({ x, z, r: s*0.85 });
+    placed++;
+  }
+  rocks.instanceMatrix.needsUpdate = true;
+  if(rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+  scene.add(rocks);
+
+  const logGeo = new THREE.CylinderGeometry(0.22, 0.26, 3.2, 8);
+  logGeo.rotateZ(Math.PI/2);
+  const logs = new THREE.InstancedMesh(logGeo, trunkMat, LOG_COUNT);
+  placed = 0;
+  while(placed < LOG_COUNT){
+    const a = rand()*Math.PI*2, d = 10 + Math.sqrt(rand())*(SHORE_START-14);
+    const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
+    if(y < SEA_Y + 1 || nearCamp(x,z,12) || Math.abs(x-PATH_X(z)) < 3) continue;
+    const yaw = rand()*Math.PI*2;
+    pos.set(x, y + 0.24, z);
+    q.setFromAxisAngle(Y, yaw);
+    m.compose(pos, q, ONE);
+    logs.setMatrixAt(placed, m);
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+    for(const o of [-1.1, 0, 1.1]) obstacles.push({ x: x+dx*o, z: z+dz*o, r: 0.35 });
+    placed++;
+  }
+  logs.instanceMatrix.needsUpdate = true;
+  scene.add(logs);
+}
+
+// ================= grass & flowers =================
+{
+  const grassGeo = new THREE.PlaneGeometry(0.42, 0.55); grassGeo.translate(0, 0.275, 0);
+  const grassMat = addWind(new THREE.MeshStandardMaterial({
+    map: grassTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9
+  }));
+  const grass = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), c = new THREE.Color();
+  let placed = 0, tries = 0;
+  while(placed < GRASS_COUNT && tries < GRASS_COUNT*4){
+    tries++;
+    const a = rand()*Math.PI*2, d = 2 + Math.sqrt(rand())*(SHORE_START);
+    const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
+    if(y < SEA_Y + 0.6) continue;
+    pos.set(x, y, z);
+    q.setFromAxisAngle(Y, rand()*Math.PI*2);
+    const s = 0.7 + rand()*0.9;
+    sc.set(s, s*(0.8+rand()*0.5), s);
+    m.compose(pos, q, sc);
+    grass.setMatrixAt(placed, m);
+    c.setHSL(0.22+rand()*0.1, 0.5, 0.22+rand()*0.2);
+    grass.setColorAt(placed, c);
+    placed++;
+  }
+  grass.count = placed;
+  grass.instanceMatrix.needsUpdate = true;
+  if(grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  grass.frustumCulled = false;
+  scene.add(grass);
+
+  const flowerGeo = new THREE.IcosahedronGeometry(0.09, 0);
+  const flowers = new THREE.InstancedMesh(flowerGeo, new THREE.MeshStandardMaterial({ roughness:0.6 }), FLOWER_COUNT);
+  const palette = [0xf6f1e7, 0xf2c94c, 0xe98fb4, 0xb48cf0, 0xf08a5a];
+  placed = 0; tries = 0;
+  while(placed < FLOWER_COUNT && tries < FLOWER_COUNT*6){
+    tries++;
+    const a = rand()*Math.PI*2, d = 4 + Math.sqrt(rand())*(SHORE_START-6);
+    const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
+    if(y < SEA_Y + 0.8) continue;
+    pos.set(x, y + 0.45, z);
+    q.identity(); sc.set(1,1,1);
+    m.compose(pos, q, sc);
+    flowers.setMatrixAt(placed, m);
+    c.setHex(palette[Math.floor(rand()*palette.length)]);
+    flowers.setColorAt(placed, c);
+    placed++;
+  }
+  flowers.count = placed;
+  flowers.instanceMatrix.needsUpdate = true;
+  if(flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
+  scene.add(flowers);
+}
+
+// ================= shore foam =================
+const foamMat = new THREE.MeshBasicMaterial({ color:0xf2faff, transparent:true, opacity:0.5, depthWrite:false });
+const foam = new THREE.InstancedMesh(new THREE.CircleGeometry(0.7, 8).rotateX(-Math.PI/2) || new THREE.CircleGeometry(0.7,8), foamMat, FOAM_COUNT);
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  let placed = 0, tries = 0;
+  while(placed < FOAM_COUNT && tries < 40000){
+    tries++;
+    const a = rand()*Math.PI*2, d = 95 + rand()*70;
+    const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
+    if(Math.abs(y - SEA_Y) > 0.5) continue;
+    pos.set(x, SEA_Y + 0.25, z);
+    q.setFromAxisAngle(Y, rand()*Math.PI*2);
+    const s = 0.6 + rand()*1.4;
+    sc.set(s, 1, s*(0.5+rand()*0.6));
+    m.compose(pos, q, sc);
+    foam.setMatrixAt(placed, m);
+    placed++;
+  }
+  foam.count = placed;
+  foam.instanceMatrix.needsUpdate = true;
+  scene.add(foam);
+}
+
+// ================= campsite: fire, tent, people, guitar =================
+const campH = getHeight(CAMP.x, CAMP.z);
+const logMat = trunkMat;
+
+// fire ring logs
+for(let i=0;i<6;i++){
+  const a = i/6*Math.PI*2;
+  const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.14,1.1,7), logMat);
+  lg.rotation.set(0, a, Math.PI/2);
+  lg.position.set(CAMP.x + Math.cos(a)*0.55, campH + 0.12, CAMP.z + Math.sin(a)*0.55);
+  scene.add(lg);
+  obstacles.push({ x: CAMP.x + Math.cos(a)*0.55, z: CAMP.z + Math.sin(a)*0.55, r: 0.25 });
+}
+
+// flames (additive cones) + glow
+const fireGroup = new THREE.Group();
+fireGroup.position.set(CAMP.x, campH + 0.15, CAMP.z);
+scene.add(fireGroup);
+const flameOuter = new THREE.MeshBasicMaterial({ color:0xff7a22, transparent:true, opacity:0.7, blending:THREE.AdditiveBlending, depthWrite:false });
+const flameInner = new THREE.MeshBasicMaterial({ color:0xffe08a, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false });
+const flames = [];
+for(let i=0;i<10;i++){
+  const inner = i % 2 === 0;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(inner?0.12:0.2, inner?0.6:0.9, 6), inner ? flameInner : flameOuter);
+  const a = rand()*Math.PI*2, r = rand()*0.22;
+  cone.position.set(Math.cos(a)*r, (inner?0.3:0.4), Math.sin(a)*r);
+  fireGroup.add(cone);
+  flames.push({ cone, base: inner?0.6:0.9, ph: rand()*10 });
+}
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTex, color: 0xff9a4a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85
+}));
+glow.scale.set(5, 5, 1);
+glow.position.set(0, 0.6, 0);
+fireGroup.add(glow);
+
+// embers
+const EMBERS = 60;
+const emberPos = new Float32Array(EMBERS*3);
+const emberData = [];
+for(let i=0;i<EMBERS;i++){ emberData.push({ x: (rand()-0.5)*0.4, y: rand()*3, z: (rand()-0.5)*0.4, s: 0.4+rand()*0.6 }); }
+const emberGeo = new THREE.BufferGeometry();
+emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+const embers = new THREE.Points(emberGeo, new THREE.PointsMaterial({
+  color:0xffa040, size:0.07, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false
+}));
+embers.frustumCulled = false;
+fireGroup.add(embers);
+
+// tent (double-sided gable, door on the +Z side facing the fire)
+const TENT_Y = getHeight(TENT.x, TENT.z);
+const tentGroup = new THREE.Group();
+tentGroup.position.set(TENT.x, TENT_Y, TENT.z);
+{
+  const v = [
+    [-1.3,0,-1.5],[-1.3,0,1.5],[0,1.6,1.5],[0,1.6,-1.5],   // left slope
+    [1.3,0,-1.5],[0,1.6,-1.5],[0,1.6,1.5],[1.3,0,1.5]      // right slope
+  ];
+  const tris = [
+    v[0],v[1],v[2], v[0],v[2],v[3],
+    v[4],v[5],v[6], v[4],v[6],v[7],
+    [-1.3,0,-1.5],[1.3,0,-1.5],[0,1.6,-1.5],             // back gable
+    [-1.3,0,1.5],[1.3,0,1.5],[0,1.6,1.5]                  // front gable (door side)
+  ];
+  const arr = [];
+  tris.forEach(p => arr.push(p[0],p[1],p[2]));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr,3));
+  g.computeVertexNormals();
+  tentGroup.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color:0xb9a77e, side:THREE.DoubleSide, roughness:0.95 })));
+  const door = new THREE.BufferGeometry();
+  door.setAttribute('position', new THREE.Float32BufferAttribute([-0.4,0,1.52, 0.4,0,1.52, 0,1.1,1.52],3));
+  door.computeVertexNormals();
+  tentGroup.add(new THREE.Mesh(door, new THREE.MeshStandardMaterial({ color:0x2a2218, side:THREE.DoubleSide })));
+}
+tentGroup.scale.setScalar(1.35);
+tentGroup.lookAt(CAMP.x, TENT_Y, CAMP.z);
+scene.add(tentGroup);
+obstacles.push({ x: TENT.x, z: TENT.z, r: 1.9 });
+
+// second tent, same design, on the other side of the camp
+const TENT2 = { x: CAMP.x + 6, z: CAMP.z - 1 };
+const tent2 = tentGroup.clone();
+tent2.position.set(TENT2.x, getHeight(TENT2.x, TENT2.z), TENT2.z);
+tent2.lookAt(CAMP.x, tent2.position.y, CAMP.z);
+scene.add(tent2);
+obstacles.push({ x: TENT2.x, z: TENT2.z, r: 1.9 });
+
+// people sitting around the fire
+// person with a pivoting head (so they can glance at the player) and an optional girl variant
+function makePerson(shirt, pants, withGuitar, girl){
+  const g = new THREE.Group();
+  const shirtM = new THREE.MeshStandardMaterial({color:shirt, roughness:0.9});
+  const pantsM = new THREE.MeshStandardMaterial({color:pants, roughness:0.95});
+  const skinM  = new THREE.MeshStandardMaterial({color:0xd9a77e, roughness:0.8});
+  const hairM  = new THREE.MeshStandardMaterial({color: girl ? 0x6a3a22 : 0x2a1d14, roughness:1});
+  const eyeW = new THREE.MeshStandardMaterial({color:0xf4f1ea, roughness:0.35});
+  const eyeD = new THREE.MeshStandardMaterial({color:0x1b130c, roughness:0.3});
+  const lipM = new THREE.MeshStandardMaterial({color:0x9a4d42, roughness:0.6});
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(girl?0.17:0.2, girl?0.2:0.24, 0.7, 8), shirtM);
+  torso.position.y = 0.78; g.add(torso);
+
+  // head pivot: everything in the head is a child of this group
+  const head = new THREE.Group();
+  head.position.set(0, 1.32, 0);
+  g.add(head);
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.16,16,12), skinM));
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.168,16,10,0,Math.PI*2,0,Math.PI*0.45), hairM);
+  hair.position.y = 0.03; head.add(hair);
+  if(girl){
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.14,12,10), hairM);
+    back.position.set(0,-0.06,-0.1); back.scale.set(1,1.4,0.9); head.add(back);
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.03,0.3,8), hairM);
+    tail.position.set(0,-0.14,-0.22); tail.rotation.x = 0.3; head.add(tail);
+  }
+  for(const ex of [-0.058, 0.058]){
+    const ew = new THREE.Mesh(new THREE.SphereGeometry(0.03,10,8), eyeW); ew.position.set(ex, 0.02, 0.14); ew.scale.z = 0.5; head.add(ew);
+    const ep = new THREE.Mesh(new THREE.SphereGeometry(0.016,8,6), eyeD); ep.position.set(ex, 0.02, 0.152); head.add(ep);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.056,0.012,0.012), hairM); br.position.set(ex, 0.065, 0.14); br.rotation.z = ex < 0 ? 0.15 : -0.15; head.add(br);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6), skinM); ear.position.set(ex*2.8, -0.01, 0); ear.scale.set(0.6,1,0.8); head.add(ear);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.026,0.06,6), skinM); nose.position.set(0,-0.03,0.158); nose.rotation.x = Math.PI/2; head.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.01,0.02), lipM); mouth.position.set(0,-0.075,0.148); head.add(mouth);
+
+  for(const sx of [-0.13, 0.13]){
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.16,0.7), pantsM);
+    leg.position.set(sx, 0.3, 0.35); g.add(leg);
+  }
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.6,0.1), shirtM);
+  armL.position.set(-0.26, 0.85, 0.2); armL.rotation.x = -1.1; g.add(armL);
+  const shoulderR = new THREE.Group(); shoulderR.position.set(0.26, 1.05, 0); g.add(shoulderR);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.6,0.1), shirtM);
+  armR.position.set(0, -0.3, 0.2); armR.rotation.x = -1.1; shoulderR.add(armR);
+
+  if(withGuitar){
+    // guitar rests on the lap: body flat, neck rising forward and to the side
+    const gm = new THREE.MeshStandardMaterial({color:0x8a4b22, roughness:0.6});
+    const gtr = new THREE.Group();
+    gtr.position.set(-0.02, 0.5, 0.32);
+    gtr.rotation.set(-0.35, -0.4, 0.12);
+    gtr.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.06,18), gm));
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.06,12), new THREE.MeshStandardMaterial({color:0x1a1008}));
+    hole.rotation.x = -Math.PI/2; hole.position.y = 0.031; gtr.add(hole);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.04,0.6), gm);
+    neck.position.set(0, 0.0, 0.5); gtr.add(neck);
+    const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.05,0.16), gm);
+    head2.position.set(0, 0.01, 0.85); gtr.add(head2);
+    g.add(gtr);
+  }
+  return { group: g, arm: shoulderR, head };
+}
+function makePersonOld(shirt, pants, withGuitar){
+  const g = new THREE.Group();
+  const shirtM = new THREE.MeshStandardMaterial({color:shirt, roughness:0.9});
+  const pantsM = new THREE.MeshStandardMaterial({color:pants, roughness:0.95});
+  const skinM  = new THREE.MeshStandardMaterial({color:0xd9a77e, roughness:0.8});
+  const hairM  = new THREE.MeshStandardMaterial({color:0x2a1d14, roughness:1});
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.7,8), shirtM); torso.position.y = 0.78; g.add(torso);
+  const head  = new THREE.Mesh(new THREE.SphereGeometry(0.16,16,12), skinM); head.position.y = 1.32; g.add(head);
+  const hair  = new THREE.Mesh(new THREE.SphereGeometry(0.168,16,10,0,Math.PI*2,0,Math.PI*0.45), hairM); hair.position.y = 1.35; g.add(hair);
+  // face: faces the +Z direction (toward the fire)
+  const eyeW = new THREE.MeshStandardMaterial({color:0xf4f1ea, roughness:0.35});
+  const eyeD = new THREE.MeshStandardMaterial({color:0x1b130c, roughness:0.3});
+  const lipM = new THREE.MeshStandardMaterial({color:0x9a4d42, roughness:0.6});
+  for(const ex of [-0.058, 0.058]){
+    const ew = new THREE.Mesh(new THREE.SphereGeometry(0.03,10,8), eyeW); ew.position.set(ex, 1.34, 0.14); ew.scale.z = 0.5; g.add(ew);
+    const ep = new THREE.Mesh(new THREE.SphereGeometry(0.016,8,6), eyeD); ep.position.set(ex, 1.34, 0.152); g.add(ep);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.056,0.012,0.012), hairM); br.position.set(ex, 1.385, 0.14); br.rotation.z = ex < 0 ? 0.15 : -0.15; g.add(br);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6), skinM); ear.position.set(ex*2.8, 1.31, 0); ear.scale.set(0.6,1,0.8); g.add(ear);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.026,0.06,6), skinM); nose.position.set(0, 1.29, 0.158); nose.rotation.x = Math.PI/2; g.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.01,0.02), lipM); mouth.position.set(0, 1.245, 0.148); g.add(mouth);
+  for(const sx of [-0.13, 0.13]){
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.16,0.7), pantsM);
+    leg.position.set(sx, 0.3, 0.35); g.add(leg);
+  }
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.6,0.1), shirtM);
+  armL.position.set(-0.26, 0.85, 0.2); armL.rotation.x = -1.1; g.add(armL);
+  const shoulderR = new THREE.Group(); shoulderR.position.set(0.26, 1.05, 0); g.add(shoulderR);
+  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.6,0.1), shirtM);
+  armR.position.set(0, -0.3, 0.2); armR.rotation.x = -1.1; shoulderR.add(armR);
+  if(withGuitar){
+    // guitar rests on the lap: body flat, neck rising forward and to the side
+    const gm = new THREE.MeshStandardMaterial({color:0x8a4b22, roughness:0.6});
+    const gtr = new THREE.Group();
+    gtr.position.set(-0.02, 0.5, 0.32);
+    gtr.rotation.set(-0.35, -0.4, 0.12);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.06,18), gm); gtr.add(body);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.06,12), new THREE.MeshStandardMaterial({color:0x1a1008}));
+    hole.rotation.x = -Math.PI/2; hole.position.y = 0.031; gtr.add(hole);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.06,0.04,0.6), gm);
+    neck.position.set(0, 0.0, 0.5); gtr.add(neck);
+    const head2 = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.05,0.16), gm);
+    head2.position.set(0, 0.01, 0.85); gtr.add(head2);
+    g.add(gtr);
+  }
+  return { group: g, arm: shoulderR };
+}
+// two fallen tree trunks as benches, on opposite sides of the fire (they do not move)
+const BENCH_Z = CAMP.z + 2.6;            // south bench (bench A)
+const BENCH2_Z = CAMP.z - 2.6;           // north bench (bench B)
+function makeBench(z){
+  const h = getHeight(CAMP.x, z);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 4.6, 10), logMat);
+  m.rotation.z = Math.PI/2;
+  m.position.set(CAMP.x, h + 0.3, z);
+  scene.add(m);
+  for(const o of [-2.1, 0, 2.1]) obstacles.push({ x: CAMP.x + o, z, r: 0.4 });
+  return h + 0.64;                       // top surface height
+}
+const BENCH_TOP = makeBench(BENCH_Z);
+const BENCH2_TOP = makeBench(BENCH2_Z);
+
+const PEOPLE = [
+  { bench:'A', x:-0.9, shirt:0xb5483c, pants:0x2d3a4f, guitar:true,  girl:false },
+  { bench:'A', x: 0.6, shirt:0xe89ab8, pants:0x7a3f58, guitar:false, girl:true  },
+  { bench:'B', x:-0.8, shirt:0x3c6fa8, pants:0x3b3326, guitar:false, girl:false },
+  { bench:'B', x: 0.7, shirt:0xf0c24a, pants:0x2d3a4f, guitar:false, girl:true  }
+];
+const guitarist = { arm: null };
+const people = [];   // for head-turning toward the player
+PEOPLE.forEach(pp => {
+  const isA = pp.bench === 'A';
+  const sz = isA ? BENCH_Z : BENCH2_Z;
+  const sx = CAMP.x + pp.x;
+  const sc = pp.girl ? 0.8 : 1;
+  const seatY = (isA ? BENCH_TOP : BENCH2_TOP) - 0.2*sc;   // sitting on the trunk
+  const person = makePerson(pp.shirt, pp.pants, pp.guitar, pp.girl);
+  person.group.scale.setScalar(sc);
+  person.group.position.set(sx, seatY, sz);
+  person.group.lookAt(CAMP.x, seatY, CAMP.z);
+  scene.add(person.group);
+  obstacles.push({ x: sx, z: sz, r: 0.42*sc + 0.1 });
+  if(pp.guitar) guitarist.arm = person.arm;
+  people.push({ group: person.group, head: person.head, wait: 0, lookK: 0, near: false, speed: 0.8 + Math.random()*1.4 });
+});
+
+// ================= birds =================
+const birdWingGeo = new THREE.BufferGeometry();
+birdWingGeo.setAttribute('position', new THREE.Float32BufferAttribute([0,0,0, 0.5,0,-0.12, 0,0,0.15], 3));
+birdWingGeo.computeVertexNormals();
+const birdBodyGeo = new THREE.BoxGeometry(0.08, 0.06, 0.3);
+const birdMat = new THREE.MeshBasicMaterial({ color:0x222222, side:THREE.DoubleSide });
+const birds = [];
+for(let i=0;i<BIRD_COUNT;i++){
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(birdBodyGeo, birdMat));
+  const wl = new THREE.Mesh(birdWingGeo, birdMat); g.add(wl);
+  const wr = new THREE.Mesh(birdWingGeo, birdMat); wr.rotation.y = Math.PI; g.add(wr);
+  scene.add(g);
+  birds.push({ g, wl, wr, cx: (rand()-0.5)*160, cz: (rand()-0.5)*160, r: 20+rand()*40, h: 14+rand()*14, sp: 0.2+rand()*0.25, ph: rand()*Math.PI*2 });
+}
+
+// ================= butterflies (day) & fireflies (night) =================
+const butterflies = [];
+const bfGeo = new THREE.PlaneGeometry(0.16, 0.12);
+for(let i=0;i<BUTTERFLY_COUNT;i++){
+  const bx = (rand()-0.5)*120, bz = (rand()-0.5)*120;
+  const m = new THREE.Mesh(bfGeo, new THREE.MeshBasicMaterial({
+    color: [0xf6c744, 0xf08ab0, 0x7fd0f0, 0xffffff][i%4], side: THREE.DoubleSide, transparent:true
+  }));
+  scene.add(m);
+  butterflies.push({ m, bx, bz, by: getHeight(bx,bz), ph: rand()*10, s: 0.4+rand()*0.4 });
+}
+
+const fireflyPos = new Float32Array(FIREFLY_COUNT*3);
+const fireflyBase = [];
+for(let i=0;i<FIREFLY_COUNT;i++){
+  const bx = CAMP.x + (rand()-0.5)*60, bz = CAMP.z + (rand()-0.5)*60;
+  fireflyBase.push({ bx, bz, by: getHeight(bx,bz)+0.8, ph: rand()*10 });
+}
+const fireflyGeo = new THREE.BufferGeometry();
+fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPos, 3));
+const fireflyMat = new THREE.PointsMaterial({ color:0xd4ff7a, size:0.25, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false });
+const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+fireflies.frustumCulled = false;
+scene.add(fireflies);
+
+// ================= god rays (light shafts) =================
+const shaftU = { uColor:{value:new THREE.Color(0xfff4df)}, uOp:{value:0} };
+const shaftMat = new THREE.ShaderMaterial({
+  uniforms: shaftU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform vec3 uColor; uniform float uOp; varying vec2 vUv;
+    void main(){ float a = sin(vUv.y*3.14159) * uOp; gl_FragColor = vec4(pow(uColor, vec3(1.0/2.2)), a); }`
+});
+const shafts = [];
+for(let i=0;i<6;i++){
+  const gx = (rand()-0.5)*90, gz = (rand()-0.5)*90;
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 2.5, 60, 14, 1, true), shaftMat);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  shafts.push({ mesh, gx, gz, gy: getHeight(gx,gz) });
+}
+
+// ================= rain / snow =================
+const rainPos = new Float32Array(RAIN*6);
+const rx = new Float32Array(RAIN), ry = new Float32Array(RAIN), rz = new Float32Array(RAIN), rs = new Float32Array(RAIN);
+for(let i=0;i<RAIN;i++){
+  rx[i] = (rand()-0.5)*RX*2; ry[i] = rand()*40 - 10; rz[i] = (rand()-0.5)*RX*2; rs[i] = 18 + rand()*10;
+}
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({color:0xcfdde6, transparent:true, opacity:0.32}));
+rain.frustumCulled = false;
+scene.add(rain);
+let rainLevel = 0.55, rainCount = Math.floor(RAIN*rainLevel);
+rainGeo.setDrawRange(0, rainCount*2);
+
+const snowPos = new Float32Array(SNOW_COUNT*3);
+for(let i=0;i<SNOW_COUNT;i++){ snowPos[i*3]=(rand()-0.5)*90; snowPos[i*3+1]=rand()*30; snowPos[i*3+2]=(rand()-0.5)*90; }
+const snowGeo = new THREE.BufferGeometry();
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+const snowMat = new THREE.PointsMaterial({ color:0xffffff, size:0.18, transparent:true, opacity:0, depthWrite:false });
+const snow = new THREE.Points(snowGeo, snowMat);
+snow.frustumCulled = false;
+scene.add(snow);
+
+// splashes on water
+const RIPPLES = 90;
+const ripples = [];
+const ringGeo = new THREE.RingGeometry(0.35, 0.5, 28);
+ringGeo.rotateX(-Math.PI/2);
+for(let i=0;i<RIPPLES;i++){
+  const mat = new THREE.MeshBasicMaterial({color:0xe2f1ff, transparent:true, opacity:0, depthWrite:false});
+  const m = new THREE.Mesh(ringGeo, mat);
+  m.visible = false;
+  scene.add(m);
+  ripples.push({ m, mat, age: 1, life: 0.8 });
+}
+let splashAcc = 0;
+function spawnSplash(){
+  const r = ripples.find(p => p.age >= p.life);
+  if(!r) return;
+  for(let tries=0; tries<6; tries++){
+    const a = rand()*Math.PI*2, d = rand()*32;
+    const x = camera.position.x + Math.cos(a)*d, z = camera.position.z + Math.sin(a)*d;
+    if(getHeight(x,z) < SEA_Y - 0.2){
+      r.m.position.set(x, SEA_Y + 0.12, z);
+      r.m.visible = true;
+      r.age = 0; r.life = 0.6 + rand()*0.4;
+      return;
+    }
+  }
+}
+function updateSplashes(dt){
+  splashAcc += rainCount * 0.004 * dt * 60;
+  while(splashAcc >= 1){ spawnSplash(); splashAcc -= 1; }
+  for(const r of ripples){
+    if(r.age >= r.life){ r.m.visible = false; continue; }
+    r.age += dt;
+    const t = r.age / r.life;
+    r.m.scale.setScalar(0.2 + t*2.6);
+    r.mat.opacity = (1 - t) * 0.7;
+  }
+}
+
+// ================= weather & time presets =================
+const WEATHER = {
+  clear:  { cover:0.30, fog:0.0065, wind:0.5, snow:0, rain:0 },
+  cloudy: { cover:0.62, fog:0.0085, wind:0.9, snow:0, rain:0 },
+  rain:   { cover:0.82, fog:0.0110, wind:1.4, snow:0, rain:55 },
+  storm:  { cover:0.96, fog:0.0140, wind:2.6, snow:0, rain:100 },
+  fog:    { cover:0.75, fog:0.0320, wind:0.3, snow:0, rain:12 },
+  snow:   { cover:0.86, fog:0.0120, wind:0.8, snow:1, rain:0 }
+};
+const TIMES = {
+  morning:{ top:0x7fa9cf, hor:0xf2cfa6, sun:0xffd7a0, sunI:1.0, amb:0.9, fog:0xd9c3a8, dir:[0.85,0.28,0.3], day:0.85 },
+  noon:   { top:0x4f86c6, hor:0xcfe4ef, sun:0xfff4df, sunI:1.2, amb:1.0, fog:0xbfd5de, dir:[0.3,0.9,0.2], day:1.0 },
+  evening:{ top:0x3d4f7a, hor:0xf19058, sun:0xffa563, sunI:0.95,amb:0.75,fog:0xc48b68, dir:[-0.85,0.22,0.35], day:0.6 },
+  night:  { top:0x080d1c, hor:0x18243a, sun:0x9fb6ef, sunI:0.35,amb:0.35,fog:0x18233a, dir:[0.2,0.55,-0.6], day:0.0 }
+};
+let weatherKey = 'rain', timeKey = 'noon';
+const tgt = {
+  top:new THREE.Color(), hor:new THREE.Color(), sun:new THREE.Color(), fog:new THREE.Color(),
+  sunI:1, amb:1, day:1, dir:new THREE.Vector3(0,1,0), cover:0.3, fogD:0.0065, wind:0.5, snow:0
+};
+const cur = {
+  top:new THREE.Color(), hor:new THREE.Color(), sun:new THREE.Color(), fog:new THREE.Color(),
+  sunI:1, amb:1, day:1, dir:new THREE.Vector3(0,1,0), cover:0.3, fogD:0.0065, wind:0.5, snow:0
+};
+function refreshTargets(){
+  const T = TIMES[timeKey], W = WEATHER[weatherKey];
+  tgt.top.setHex(T.top); tgt.hor.setHex(T.hor); tgt.sun.setHex(T.sun); tgt.fog.setHex(T.fog);
+  tgt.sunI = T.sunI; tgt.amb = T.amb; tgt.day = T.day;
+  tgt.dir.set(T.dir[0], T.dir[1], T.dir[2]).normalize();
+  tgt.cover = W.cover; tgt.fogD = W.fog; tgt.wind = W.wind; tgt.snow = W.snow;
+}
+refreshTargets();
+cur.top.copy(tgt.top); cur.hor.copy(tgt.hor); cur.sun.copy(tgt.sun); cur.fog.copy(tgt.fog);
+cur.sunI=tgt.sunI; cur.amb=tgt.amb; cur.day=tgt.day; cur.dir.copy(tgt.dir);
+cur.cover=tgt.cover; cur.fogD=tgt.fogD; cur.wind=tgt.wind; cur.snow=tgt.snow;
+
+// ================= audio (Web Audio, no files) =================
+let ac = null, master = null, noiseBuf = null, rainGainNode = null;
+let soundOn = true, guitarOn = true, fireOn = true, birdsOn = true, flash = 0;
+const rainVolume = () => 0.05 + (rainLevel)*0.28;
+const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
+
+function startAudio(){
+  if(ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain(); master.gain.value = soundOn ? 0.9 : 0; master.connect(ac.destination);
+  const len = ac.sampleRate * 4;
+  noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const hp = ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value = 900;
+  const lp = ac.createBiquadFilter(); lp.type='lowpass';  lp.frequency.value = 7500;
+  rainGainNode = ac.createGain(); rainGainNode.gain.value = rainVolume();
+  src.connect(hp).connect(lp).connect(rainGainNode).connect(master);
+  src.start();
+  scheduleDrip(); scheduleThunder(); scheduleWaves(); scheduleWind(); crackle(); birdChirp(); guitarPhrase();
+}
+function scheduleDrip(){
+  if(!ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(); o.type = 'sine';
+  const f = 700 + Math.random()*900;
+  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f*0.6, t+0.12);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.08, t+0.01); g.gain.exponentialRampToValueAtTime(0.001, t+0.25);
+  o.connect(g).connect(master); o.start(t); o.stop(t+0.3);
+  setTimeout(scheduleDrip, 250 + Math.random()*1500);
+}
+function scheduleWaves(){
+  if(!ac) return;
+  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const lp = ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 500;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.10, t+1.6); g.gain.linearRampToValueAtTime(0, t+3.2);
+  s.connect(lp).connect(g).connect(master); s.start(t, Math.random()*2, 3.4);
+  setTimeout(scheduleWaves, 2600 + Math.random()*1800);
+}
+function scheduleWind(){
+  if(!ac) return;
+  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const bp = ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 380; bp.Q.value = 0.6;
+  const g = ac.createGain();
+  const amp = 0.03 + 0.05*Math.min(1, cur.wind/2.6);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t+2); g.gain.linearRampToValueAtTime(0, t+4.5);
+  s.connect(bp).connect(g).connect(master); s.start(t, Math.random()*2, 4.5);
+  setTimeout(scheduleWind, 4000 + Math.random()*4000);
+}
+function scheduleThunder(){
+  if(!ac) return;
+  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
+  const lp = ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 160;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t+0.15); g.gain.exponentialRampToValueAtTime(0.001, t+3.8);
+  s.connect(lp).connect(g).connect(master); s.start(t, Math.random()*2, 4);
+  flash = 1;
+  const storm = weatherKey === 'storm';
+  setTimeout(scheduleThunder, storm ? 5000 + Math.random()*8000 : 22000 + Math.random()*40000);
+}
+function crackle(){
+  if(!ac) return;
+  if(fireOn){
+    const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noiseBuf;
+    const bp = ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 1500+Math.random()*2500; bp.Q.value = 1.2;
+    const g = ac.createGain(); const v = 0.05 + Math.random()*0.12;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.03+Math.random()*0.04);
+    s.connect(bp).connect(g).connect(master); s.start(t, Math.random()*2, 0.1);
+  }
+  setTimeout(crackle, 60 + Math.random()*260);
+}
+function birdChirp(){
+  if(!ac) return;
+  if(birdsOn && cur.day > 0.4 && weatherKey !== 'storm' && weatherKey !== 'rain'){
+    const n = 1 + Math.floor(Math.random()*3);
+    for(let i=0;i<n;i++){
+      const t = ac.currentTime + i*0.18;
+      const o = ac.createOscillator(); o.type = 'sine';
+      const f0 = 2200 + Math.random()*1500;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f0*(1.3+Math.random()*0.5), t+0.06);
+      o.frequency.exponentialRampToValueAtTime(f0*0.9, t+0.12);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t+0.01); g.gain.exponentialRampToValueAtTime(0.001, t+0.14);
+      o.connect(g).connect(master); o.start(t); o.stop(t+0.16);
+    }
+  }
+  setTimeout(birdChirp, 1500 + Math.random()*5000);
+}
+function pluck(f, t, dur, vol){
+  const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+0.008); g.gain.exponentialRampToValueAtTime(0.0008, t+dur);
+  o.connect(lp).connect(g).connect(master); o.start(t); o.stop(t+dur+0.05);
+}
+let guitarIdx = 2;
+function guitarPhrase(){
+  if(!ac || !guitarOn){ setTimeout(guitarPhrase, 800); return; }
+  const t0 = ac.currentTime + 0.05;
+  const n = 6 + Math.floor(Math.random()*5);
+  const steps = [-2,-1,1,2];
+  for(let i=0;i<n;i++){
+    guitarIdx = THREE.MathUtils.clamp(guitarIdx + steps[Math.floor(Math.random()*steps.length)], 0, SCALE.length-1);
+    pluck(SCALE[guitarIdx], t0 + i*0.22, 1.4, 0.10);
+  }
+  setTimeout(guitarPhrase, 4200 + Math.random()*2000);
+}
+
+// ================= input =================
+const keys = {};
+let jumpQueued = false, touchCrouch = false;
+addEventListener('keydown', e => {
+  if(e.code === 'Space'){ e.preventDefault(); if(!e.repeat) jumpQueued = true; }
+  if(e.code === 'Escape') toggleMenu();
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+let yaw = 0, pitch = 0;
+const joy = {x:0, y:0};
+const ptrs = new Map();
+const canvas = renderer.domElement;
+
+canvas.addEventListener('pointerdown', e => {
+  const side = (e.pointerType === 'mouse' || e.clientX >= root.clientWidth/2) ? 'R' : 'L';
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY, ox:e.clientX, oy:e.clientY, side});
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if(!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if(p.side === 'R'){
+    yaw -= dx * 0.0045;
+    pitch = THREE.MathUtils.clamp(pitch - dy * 0.0045, -1.4, 1.4);
+  } else {
+    joy.x = THREE.MathUtils.clamp((e.clientX - p.ox)/60, -1, 1);
+    joy.y = THREE.MathUtils.clamp((e.clientY - p.oy)/60, -1, 1);
+  }
+});
+function endPtr(e){
+  const p = ptrs.get(e.pointerId);
+  if(p && p.side === 'L'){ joy.x = 0; joy.y = 0; }
+  ptrs.delete(e.pointerId);
+}
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+
+const jumpBtn = document.getElementById('rf-jump');
+const crouchBtn = document.getElementById('rf-crouch');
+jumpBtn.addEventListener('pointerdown', e => { e.stopPropagation(); jumpQueued = true; });
+crouchBtn.addEventListener('pointerdown', e => { e.stopPropagation(); touchCrouch = true; });
+['pointerup','pointercancel','pointerleave'].forEach(ev => crouchBtn.addEventListener(ev, () => touchCrouch = false));
+
+// ================= menu =================
+const menu = document.getElementById('rf-menu');
+const toggleBtn = document.getElementById('rf-toggle');
+const startEl = document.getElementById('rf-start');
+const rainInput = document.getElementById('rf-rain');
+const rainVal = document.getElementById('rf-rain-val');
+const soundBtn = document.getElementById('rf-sound');
+const weatherSel = document.getElementById('rf-weather');
+const timeSel = document.getElementById('rf-time');
+const guitarBtn = document.getElementById('rf-guitar');
+const fireBtn = document.getElementById('rf-fire');
+const birdsBtn = document.getElementById('rf-birds');
+
+function toggleMenu(force){
+  const open = force ?? !menu.classList.contains('rf-open');
+  menu.classList.toggle('rf-open', open);
+  toggleBtn.setAttribute('aria-expanded', String(open));
+  toggleBtn.textContent = open ? 'Close' : 'Menu';
+}
+toggleBtn.addEventListener('click', () => toggleMenu());
+document.getElementById('rf-resume').addEventListener('click', () => toggleMenu(false));
+
+function setRainFromSlider(){
+  rainLevel = Number(rainInput.value)/100;
+  rainVal.textContent = rainInput.value + '%';
+  if(rainGainNode) rainGainNode.gain.value = rainVolume();
+}
+rainInput.addEventListener('input', setRainFromSlider);
+
+weatherSel.addEventListener('change', () => {
+  weatherKey = weatherSel.value;
+  const W = WEATHER[weatherKey];
+  rainInput.value = W.rain;
+  setRainFromSlider();
+  refreshTargets();
+});
+timeSel.addEventListener('change', () => { timeKey = timeSel.value; refreshTargets(); });
+
+function setSound(on){
+  soundOn = on;
+  soundBtn.textContent = 'Sound: ' + (on ? 'on' : 'off');
+  if(!ac) startAudio();
+  if(master) master.gain.value = on ? 0.9 : 0;
+}
+soundBtn.addEventListener('click', () => setSound(!soundOn));
+guitarBtn.addEventListener('click', () => {
+  guitarOn = !guitarOn;
+  guitarBtn.textContent = 'Guitar: ' + (guitarOn ? 'on' : 'off');
+  guitarBtn.classList.toggle('rf-on', guitarOn);
+});
+fireBtn.addEventListener('click', () => {
+  fireOn = !fireOn;
+  fireBtn.textContent = 'Fire: ' + (fireOn ? 'on' : 'off');
+  fireBtn.classList.toggle('rf-on', fireOn);
+});
+birdsBtn.addEventListener('click', () => {
+  birdsOn = !birdsOn;
+  birdsBtn.textContent = 'Birds: ' + (birdsOn ? 'on' : 'off');
+  birdsBtn.classList.toggle('rf-on', birdsOn);
+});
+
+document.getElementById('rf-fs').addEventListener('click', () => {
+  if(document.fullscreenElement) document.exitFullscreen?.();
+  else root.requestFullscreen?.();
+});
+document.getElementById('rf-enter').addEventListener('click', () => {
+  startAudio();
+  startEl.classList.add('rf-hidden');
+});
+
+// sync initial menu state
+setRainFromSlider();
+
+// ================= player + collision =================
+const player = { x: 0, z: 0, feet: getHeight(0,0), vy: 0, grounded: true, eye: EYE_STAND };
+const fwd = new THREE.Vector3(), right = new THREE.Vector3();
+const clock = new THREE.Clock();
+let seaT = 0;
+const PLAYER_R = 0.4;
+
+function walkable(x,z){
+  if(getHeight(x,z) <= SEA_Y + 0.4) return false;
+  for(const o of obstacles){
+    const dx = x - o.x, dz = z - o.z, r = o.r + PLAYER_R;
+    if(dx*dx + dz*dz < r*r) return false;
+  }
+  return true;
+}
+
+function updatePlayer(dt){
+  const crouching = keys.KeyC || keys.ControlLeft || keys.ControlRight || touchCrouch;
+  const run = keys.ShiftLeft || keys.ShiftRight;
+
+  let mx = joy.x, mz = joy.y;
+  if(keys.KeyD) mx += 1;
+  if(keys.KeyA) mx -= 1;
+  if(keys.KeyS) mz += 1;
+  if(keys.KeyW) mz -= 1;
+  const l = Math.hypot(mx, mz);
+  if(l > 1){ mx /= l; mz /= l; }
+
+  const speed = 6 * (crouching ? 0.45 : run ? 2 : 1) * dt;
+  fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  const dxm = (fwd.x * -mz + right.x * mx) * speed;
+  const dzm = (fwd.z * -mz + right.z * mx) * speed;
+
+  if(walkable(player.x+dxm, player.z+dzm)){ player.x += dxm; player.z += dzm; }
+  else if(walkable(player.x+dxm, player.z)){ player.x += dxm; }
+  else if(walkable(player.x, player.z+dzm)){ player.z += dzm; }
+
+  if(jumpQueued && player.grounded){ player.vy = JUMP_V; player.grounded = false; }
+  jumpQueued = false;
+  if(!player.grounded){
+    player.vy -= GRAVITY * dt;
+    player.feet += player.vy * dt;
+    const g = getHeight(player.x, player.z);
+    if(player.feet <= g){ player.feet = g; player.vy = 0; player.grounded = true; }
+  } else {
+    player.feet = getHeight(player.x, player.z);
+  }
+
+  const eyeTarget = crouching ? EYE_CROUCH : EYE_STAND;
+  player.eye += (eyeTarget - player.eye) * Math.min(1, dt * 10);
+}
+
+// ================= minimap =================
+const mapC = document.getElementById('rf-map');
+const mctx = mapC.getContext('2d');
+const MAP_R = 165;                       // world units shown from the centre to the edge
+function drawMap(){
+  const W = mapC.width, H = mapC.height, cx = W/2, cy = H/2;
+  const s = (W/2) / MAP_R;               // px per world unit
+  const toX = x => cx + x*s, toY = z => cy + z*s;   // top of the map = -Z (north)
+  mctx.clearRect(0, 0, W, H);
+  mctx.save();
+  mctx.beginPath(); mctx.arc(cx, cy, W/2, 0, Math.PI*2); mctx.clip();
+  // sea
+  mctx.fillStyle = '#2a6a74'; mctx.fillRect(0, 0, W, H);
+  // island
+  mctx.fillStyle = '#d2c08a';
+  mctx.beginPath(); mctx.arc(cx, cy, ISLAND_R*s, 0, Math.PI*2); mctx.fill();
+  mctx.fillStyle = '#4e6d33';
+  mctx.beginPath(); mctx.arc(cx, cy, (SHORE_START+4)*s, 0, Math.PI*2); mctx.fill();
+  // path
+  mctx.strokeStyle = '#8a7350'; mctx.lineWidth = 2;
+  mctx.beginPath();
+  for(let z = -ISLAND_R; z <= ISLAND_R; z += 4){
+    const px = toX(PATH_X(z)), py = toY(z);
+    z === -ISLAND_R ? mctx.moveTo(px, py) : mctx.lineTo(px, py);
+  }
+  mctx.stroke();
+  // trees
+  mctx.fillStyle = '#1f3d18';
+  for(const t of forestTrees){ mctx.fillRect(toX(t.x)-0.8, toY(t.z)-0.8, 1.6, 1.6); }
+  // campfire
+  mctx.fillStyle = '#ff8a3a';
+  mctx.beginPath(); mctx.arc(toX(CAMP.x), toY(CAMP.z), 3.5, 0, Math.PI*2); mctx.fill();
+  // bench (fallen trunk)
+  mctx.strokeStyle = '#5b4632'; mctx.lineWidth = 2.5;
+  mctx.beginPath(); mctx.moveTo(toX(CAMP.x-2.3), toY(BENCH_Z)); mctx.lineTo(toX(CAMP.x+2.3), toY(BENCH_Z)); mctx.stroke();
+  // tent
+  mctx.fillStyle = '#e8d9a8';
+  mctx.fillRect(toX(TENT.x)-3, toY(TENT.z)-3, 6, 6);
+  mctx.fillRect(toX(TENT2.x)-3, toY(TENT2.z)-3, 6, 6);
+  // player + facing direction
+  const px = toX(player.x), py = toY(player.z);
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2;
+  mctx.beginPath(); mctx.moveTo(px, py); mctx.lineTo(px + fx*12, py + fz*12); mctx.stroke();
+  mctx.fillStyle = '#ffffff';
+  mctx.beginPath(); mctx.arc(px, py, 4, 0, Math.PI*2); mctx.fill();
+  mctx.strokeStyle = '#ff5a5a'; mctx.lineWidth = 1.5;
+  mctx.beginPath(); mctx.arc(px, py, 4.5, 0, Math.PI*2); mctx.stroke();
+  mctx.restore();
+  // ring
+  mctx.strokeStyle = 'rgba(238,245,240,0.5)'; mctx.lineWidth = 3;
+  mctx.beginPath(); mctx.arc(cx, cy, W/2 - 1.5, 0, Math.PI*2); mctx.stroke();
+  // north marker
+  mctx.fillStyle = '#eef5f0'; mctx.font = 'bold 18px system-ui, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'top';
+  mctx.fillText('N', cx, 6);
+}
+let frameNo = 0;
+
+// ================= animation =================
+const flameTmp = new THREE.Vector3();
+function animate(){
+  requestAnimationFrame(animate);
+  if((frameNo++ % 3) === 0) drawMap();
+  const dt = Math.min(clock.getDelta(), 0.05);
+  seaT += dt;
+  windUniform.value = seaT;
+  for(const b of kindBases) b.update(seaT);
+
+  // smooth transitions between weather and time
+  const k = Math.min(1, dt * 1.2);
+  cur.top.lerp(tgt.top, k); cur.hor.lerp(tgt.hor, k); cur.sun.lerp(tgt.sun, k); cur.fog.lerp(tgt.fog, k);
+  cur.dir.lerp(tgt.dir, k).normalize();
+  cur.sunI = L(cur.sunI, tgt.sunI, k); cur.amb = L(cur.amb, tgt.amb, k); cur.day = L(cur.day, tgt.day, k);
+  cur.cover = L(cur.cover, tgt.cover, k); cur.fogD = L(cur.fogD, tgt.fogD, k);
+  cur.wind = L(cur.wind, tgt.wind, k); cur.snow = L(cur.snow, tgt.snow, k);
+  windAmt.value = cur.wind;
+
+  updatePlayer(dt);
+  camera.position.set(player.x, player.feet + player.eye, player.z);
+  camera.rotation.set(pitch, yaw, 0);
+
+  // sky, sun, fog
+  skyU.uTop.value.copy(cur.top);
+  skyU.uHor.value.copy(cur.hor);
+  skyU.uSunCol.value.copy(cur.sun);
+  skyU.uSunI.value = cur.sunI * (1 - 0.45*cur.cover);
+  skyU.uSunDir.value.copy(cur.dir);
+  skyU.uCover.value = cur.cover;
+  skyU.uTime.value = seaT;
+  skyU.uFlash.value = flash;
+  sky.position.copy(camera.position);
+
+  sun.color.copy(cur.sun);
+  sun.intensity = cur.sunI * (1 - 0.5*cur.cover);
+  sun.position.copy(cur.dir).multiplyScalar(100);
+  hemi.color.copy(cur.top).lerp(cur.hor, 0.3);
+  hemi.intensity = cur.amb * (1 - 0.3*cur.cover) + flash*1.2;
+  scene.fog.color.copy(cur.fog);
+  scene.fog.density = cur.fogD;
+
+  // light shafts through the trees
+  const daylight = cur.day * (1 - 0.7*cur.cover);
+  const shaftQuat = new THREE.Quaternion().setFromUnitVectors(Y, cur.dir);
+  for(const s of shafts){
+    s.mesh.quaternion.copy(shaftQuat);
+    s.mesh.position.set(s.gx + cur.dir.x*30, s.gy + cur.dir.y*30, s.gz + cur.dir.z*30);
+    shaftU.uOp.value = daylight * 0.45;
+    shaftU.uColor.value.copy(cur.sun);
+  }
+
+  // campfire
+  const flick = 0.85 + 0.15*Math.sin(seaT*17) + 0.1*Math.sin(seaT*31.3);
+  campLight.intensity = (1.4 + 0.5*flick) * (1 + (1 - cur.day)*1.6) * (fireOn ? 1 : 0.3);
+  glow.material.opacity = (0.6 + 0.3*flick) * (fireOn ? 1 : 0.3);
+  for(const f of flames){
+    const s = 0.75 + 0.45*(0.5 + 0.5*Math.sin(seaT*(6+f.ph) + f.ph));
+    f.cone.scale.set(1, s, 1);
+    f.cone.position.y = f.base*0.5 + (s-1)*0.2;
+  }
+  for(let i=0;i<EMBERS;i++){
+    const e = emberData[i];
+    e.y += dt * e.s * 0.9;
+    if(e.y > 4){ e.y = 0; e.x = (Math.random()-0.5)*0.4; e.z = (Math.random()-0.5)*0.4; }
+    emberPos[i*3] = e.x + Math.sin(seaT*2 + i)*0.1;
+    emberPos[i*3+1] = e.y;
+    emberPos[i*3+2] = e.z;
+  }
+  emberGeo.attributes.position.needsUpdate = true;
+
+  // people glance at the player: each one reacts after a random delay, at their own speed
+  for(const p of people){
+    const wx = p.group.position.x, wz = p.group.position.z;
+    const near = Math.hypot(player.x - wx, player.z - wz) < 9;
+    if(near && !p.near) p.wait = 0.4 + Math.random()*2.2;
+    if(near) p.wait -= dt;
+    p.near = near;
+    const want = (near && p.wait <= 0) ? 1 : 0;
+    p.lookK += (want - p.lookK) * Math.min(1, dt * p.speed);
+    if(p.lookK > 0.01){
+      const ang = Math.atan2(player.x - wx, player.z - wz);
+      let local = ang - p.group.rotation.y;
+      local = Math.atan2(Math.sin(local), Math.cos(local));
+      p.head.rotation.y = THREE.MathUtils.clamp(local, -1.6, 1.6) * p.lookK;
+      p.head.rotation.x = -0.1 * p.lookK;
+    } else {
+      p.head.rotation.y *= 0.9;
+      p.head.rotation.x *= 0.9;
+    }
+  }
+
+  // guitarist strums while the guitar is on
+  if(guitarist.arm) guitarist.arm.rotation.x = guitarOn ? -0.9 + Math.sin(seaT*7)*0.25 : -0.4;
+
+  // birds
+  for(const b of birds){
+    const th = seaT*b.sp + b.ph;
+    const x = b.cx + Math.cos(th)*b.r, z = b.cz + Math.sin(th)*b.r;
+    const y = b.h + Math.sin(seaT*0.7 + b.ph)*2;
+    const dx = -Math.sin(th)*b.r*b.sp, dz = Math.cos(th)*b.r*b.sp;
+    b.g.position.set(x, y, z);
+    b.g.rotation.set(0, Math.atan2(dx, dz), 0);
+    const flap = Math.sin(seaT*14 + b.ph)*0.7;
+    b.wl.rotation.z = flap;
+    b.wr.rotation.z = flap;
+    b.g.visible = cur.day > 0.15 || cur.snow > 0.5;
+  }
+
+  // butterflies (daytime)
+  const bfVisible = cur.day > 0.4 && weatherKey !== 'storm' && weatherKey !== 'rain';
+  for(const b of butterflies){
+    b.m.visible = bfVisible;
+    if(!bfVisible) continue;
+    const t = seaT*b.s + b.ph;
+    b.m.position.set(b.bx + Math.sin(t)*2.5, b.by + 1.1 + Math.sin(t*1.9)*0.5, b.bz + Math.cos(t*0.8)*2.5);
+    b.m.rotation.y = t;
+    b.m.scale.x = 0.2 + Math.abs(Math.sin(seaT*25 + b.ph))*0.8;
+  }
+
+  // fireflies (night)
+  const nightAmt = Math.max(0, Math.min(1, (0.5 - cur.day)*2.5));
+  fireflyMat.opacity = nightAmt * 0.9;
+  if(nightAmt > 0.01){
+    for(let i=0;i<FIREFLY_COUNT;i++){
+      const f = fireflyBase[i];
+      fireflyPos[i*3]   = f.bx + Math.sin(seaT*0.7 + f.ph)*2;
+      fireflyPos[i*3+1] = f.by + Math.sin(seaT*1.3 + f.ph*2)*0.8;
+      fireflyPos[i*3+2] = f.bz + Math.cos(seaT*0.5 + f.ph)*2;
+    }
+    fireflyGeo.attributes.position.needsUpdate = true;
+  }
+
+  // rain (count follows slider, hidden in snow)
+  const wantRain = Math.floor(RAIN * rainLevel * (1 - cur.snow));
+  if(wantRain !== rainCount){ rainCount = wantRain; rainGeo.setDrawRange(0, rainCount*2); }
+  for(let i=0;i<RAIN;i++){
+    ry[i] -= rs[i] * dt;
+    if(ry[i] < camera.position.y - 12) ry[i] += 40;
+    let dx = rx[i] - camera.position.x; dx = ((dx + RX) % (2*RX) + 2*RX) % (2*RX) - RX; rx[i] = camera.position.x + dx;
+    let dz = rz[i] - camera.position.z; dz = ((dz + RX) % (2*RX) + 2*RX) % (2*RX) - RX; rz[i] = camera.position.z + dz;
+    const o = i*6;
+    rainPos[o]=rx[i]; rainPos[o+1]=ry[i]; rainPos[o+2]=rz[i];
+    rainPos[o+3]=rx[i]+0.25*LEN; rainPos[o+4]=ry[i]-LEN; rainPos[o+5]=rz[i];
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+  rainGeo.attributes.position.updateRange;
+
+  // snow
+  snowMat.opacity = cur.snow * 0.9;
+  if(cur.snow > 0.02){
+    for(let i=0;i<SNOW_COUNT;i++){
+      snowPos[i*3+1] -= dt * (1.2 + (i%5)*0.12);
+      snowPos[i*3]   += dt * cur.wind * 0.8;
+      if(snowPos[i*3+1] < 0){ snowPos[i*3+1] += 30; snowPos[i*3] = (Math.random()-0.5)*90 + camera.position.x; }
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+
+  // sea waves + water detail
+  const sp = seaGeo.attributes.position;
+  for(let i=0;i<sp.count;i++){
+    const x = seaBase[i*3], z = seaBase[i*3+2];
+    sp.setY(i, Math.sin(x*0.045 + seaT*0.9)*0.12 + Math.sin(z*0.06 - seaT*1.2)*0.10);
+  }
+  sp.needsUpdate = true;
+  seaGeo.computeVertexNormals();
+  waterTex.offset.set(seaT*0.012, seaT*0.008);
+
+  updateSplashes(dt);
+
+  if(flash > 0) flash = Math.max(0, flash - dt*2.2);
+
+  renderer.render(scene, camera);
+}
+animate();
+toggleMenu(false);
