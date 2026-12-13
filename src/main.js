@@ -360,6 +360,7 @@ function pickKind(){
 
 const forestTrees = [];   // {x, z} for minimap
 const TREE_TOTAL = 200;
+const treeSpots = TREE_KINDS.map(() => []);   // per kind: placements, turned into InstancedMeshes below
 while(forestTrees.length < TREE_TOTAL){
   const a = rand()*Math.PI*2, d = 8 + Math.sqrt(rand())*(SHORE_START - 12);
   const x = Math.cos(a)*d, z = Math.sin(a)*d;
@@ -370,13 +371,37 @@ while(forestTrees.length < TREE_TOTAL){
   const k = pickKind();
   const s = TREE_KINDS[k].sc * (0.85 + rand()*0.3);
   const r = TREE_KINDS[k].r * s;
-  const inst = kindBases[k].clone(true);
-  inst.position.set(x, y, z);
-  inst.rotation.y = rand()*Math.PI*2;
-  inst.scale.setScalar(s);
-  scene.add(inst);
+  treeSpots[k].push({ x, y, z, ry: rand()*Math.PI*2, s });
   forestTrees.push({ x, z });
   obstacles.push({ x, z, r });
+}
+
+// trunks and branches: one InstancedMesh per tree kind (few draw calls).
+// leaves stay as one mesh per tree: instancing the leaf material crashed the headless GPU test
+{
+  const T = new THREE.Matrix4(), R = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), M = new THREE.Matrix4();
+  kindBases.forEach((base, k) => {
+    const spots = treeSpots[k];
+    if(!spots.length) return;
+    const part = base.branchesMesh;
+    part.updateMatrix();
+    const im = new THREE.InstancedMesh(part.geometry, part.material, spots.length);
+    spots.forEach((t, i) => {
+      P.set(t.x, t.y, t.z); R.setFromAxisAngle(Y, t.ry); S.setScalar(t.s);
+      T.compose(P, R, S);
+      im.setMatrixAt(i, M.multiplyMatrices(T, part.matrix));
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.frustumCulled = false;
+    scene.add(im);
+    const leaves = base.leavesMesh;
+    leaves.updateMatrix();
+    for(const t of spots){
+      const m = new THREE.Mesh(leaves.geometry, leaves.material);
+      m.position.set(t.x, t.y, t.z); m.rotation.y = t.ry; m.scale.setScalar(t.s);
+      scene.add(m);
+    }
+  });
 }
 
 await report('Rocks & logs');
