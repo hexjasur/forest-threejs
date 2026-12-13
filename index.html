@@ -92,11 +92,28 @@
   .rf-menu details[open] summary::after{content:"–"}
   .rf-menu kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid rgba(238,245,240,.3);background:rgba(238,245,240,.08)}
 
-  /* ===== minimap ===== */
-  .rf-map{position:absolute;left:14px;bottom:14px;width:110px;height:110px;border-radius:50%;z-index:4;pointer-events:none;
-    border:1px solid rgba(238,245,240,.25);box-shadow:0 4px 18px rgba(0,0,0,.35);background:rgba(10,22,18,.4)}
-  @media (max-width:600px){ .rf-map{width:84px;height:84px;left:10px;bottom:10px} }
-  .rf-root:has(.rf-menu.rf-open) .rf-map{opacity:0;transition:opacity .2s ease}
+  /* ===== navigation map (bottom-left) ===== */
+  .rf-nav{position:absolute;left:16px;bottom:16px;width:240px;height:150px;border-radius:18px;overflow:hidden;z-index:4;cursor:pointer;
+    border:2px solid rgba(255,255,255,.9);box-shadow:0 12px 30px rgba(0,0,0,.45);background:#2a6a74;transition:opacity .2s ease}
+  .rf-nav canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform:perspective(280px) rotateX(38deg) scale(1.1);transform-origin:50% 80%}
+  .rf-nav-arrow{position:absolute;left:50%;top:calc(80% - 11px);width:22px;height:22px;margin-left:-11px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  .rf-nav-dist{position:absolute;left:12px;top:10px;font-size:15px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
+  .rf-nav-compass{position:absolute;left:12px;bottom:10px;width:30px;height:30px;border-radius:50%;background:rgba(10,22,18,.7);
+    display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .15s linear}
+  .rf-nav-compass span{position:absolute;top:1px;font-size:11px;font-weight:700;color:#ff5a5a}
+  .rf-nav-compass::after{content:"";position:absolute;width:2px;height:14px;bottom:50%;background:rgba(255,255,255,.2)}
+  .rf-root:has(.rf-menu.rf-open) .rf-nav{opacity:0;pointer-events:none}
+  @media (max-width:600px){ .rf-nav{width:176px;height:110px;left:10px;bottom:10px} .rf-nav-dist{font-size:13px} .rf-nav-compass{width:24px;height:24px} }
+
+  /* ===== big map (M) ===== */
+  .rf-bigmap{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;background:rgba(5,12,10,.72)}
+  .rf-bm-card{width:min(960px,100%);box-sizing:border-box;padding:16px;border-radius:var(--rf-radius);background:var(--rf-panel);border:1px solid var(--rf-line);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+  .rf-bm-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+  .rf-bm-head b{font-size:16px;font-weight:600;margin-right:auto}
+  .rf-bm-head span{font-size:12px;color:var(--rf-muted)}
+  #rf-bm-canvas{display:block;width:100%;height:auto;aspect-ratio:900/640;border-radius:12px;cursor:crosshair;background:#1d3b40}
+  .rf-bm-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--rf-muted)}
+  .rf-bm-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 
   /* ===== touch ===== */
   .rf-touch{display:none;position:absolute;right:16px;bottom:16px;gap:12px;z-index:4}
@@ -123,7 +140,31 @@
   </div>
 
   <button class="rf-btn rf-toggle" id="rf-toggle" aria-expanded="false">Menu</button>
-  <canvas class="rf-map" id="rf-map" width="300" height="300" aria-label="Minimap"></canvas>
+  <div class="rf-nav" id="rf-nav" role="button" aria-label="Map (M)" title="Map (M)">
+    <canvas id="rf-nav-c" width="480" height="300"></canvas>
+    <svg class="rf-nav-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 17 L4 21 Z" fill="#fff" stroke="#1b2b22" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <div class="rf-nav-dist" id="rf-nav-dist">Map (M)</div>
+    <div class="rf-nav-compass" id="rf-nav-compass"><span>N</span></div>
+  </div>
+
+  <div class="rf-bigmap" id="rf-bigmap" hidden>
+    <div class="rf-bm-card">
+      <div class="rf-bm-head">
+        <b>Map</b>
+        <span>Click the map to set a destination. The pink route guides you. M or Esc closes.</span>
+        <button class="rf-btn" id="rf-bm-clear">Clear route</button>
+        <button class="rf-btn" id="rf-bm-close">Close</button>
+      </div>
+      <canvas id="rf-bm-canvas" width="900" height="640"></canvas>
+      <div class="rf-bm-legend">
+        <span><i style="background:#f3e7c4"></i>Tents</span>
+        <span><i style="background:#e0584a"></i>People</span>
+        <span><i style="background:#ff8a3a"></i>Campfire</span>
+        <span><i style="background:#ff3fa4"></i>Destination</span>
+        <span><i style="background:#ffffff"></i>You</span>
+      </div>
+    </div>
+  </div>
 
   <nav class="rf-menu" id="rf-menu" aria-label="Scene menu">
     <div class="rf-head"><h2>Forest</h2></div>
