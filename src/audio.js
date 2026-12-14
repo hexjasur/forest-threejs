@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 
 // Shared audio state (read and written by main.js)
 export const A = { ac: null, master: null, noiseBuf: null, rainGainNode: null,
