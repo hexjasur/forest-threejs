@@ -4,7 +4,7 @@ import { vnoise, L } from './noise.js';
 import { getHeight, beachMask } from './terrain.js';
 import { Y } from './geom.js';
 import { createMap } from './map.js';
-import { A, startAudio, setAudioEnv } from './audio.js';
+import { A, startAudio, setAudioEnv, updateRainGain } from './audio.js';
 import { buildSky } from './sky.js';
 import { buildTextures } from './textures.js';
 import { buildEnvironment } from './environment.js';
@@ -104,6 +104,7 @@ function animate(){
   cur.wind = L(cur.wind, tgt.wind, k); cur.snow = L(cur.snow, tgt.snow, k);
   windAmt.value = cur.wind;
 
+  updateRainGain();
   if(!map.isOpen()) updatePlayer(dt);
   camera.position.set(player.x, player.feet + player.eye, player.z);
   camera.rotation.set(world.pitch, world.yaw, 0);
@@ -133,7 +134,7 @@ function animate(){
   for(const s of shafts){
     s.mesh.quaternion.copy(shaftQuat);
     s.mesh.position.set(s.gx + cur.dir.x*30, s.gy + cur.dir.y*30, s.gz + cur.dir.z*30);
-    shaftU.uOp.value = daylight * 0.45;
+    shaftU.uOp.value = daylight * 0.14;
     shaftU.uColor.value.copy(cur.sun);
   }
 

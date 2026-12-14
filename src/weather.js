@@ -14,7 +14,12 @@ export async function buildWeather(world){
     uniforms: shaftU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `uniform vec3 uColor; uniform float uOp; varying vec2 vUv;
-      void main(){ float a = sin(vUv.y*3.14159) * uOp; gl_FragColor = vec4(pow(uColor, vec3(1.0/2.2)), a); }`
+      void main(){
+        float across = smoothstep(0.0, 1.0, 1.0 - abs(vUv.x - 0.5)*2.0);   // soft edges across the beam
+        float along = sin(clamp(vUv.y, 0.0, 1.0)*3.14159);                  // fades at both ends
+        float a = across * along * along * uOp;
+        gl_FragColor = vec4(pow(uColor, vec3(1.0/2.2)), a);
+      }`
   });
   const shafts = [];
   for(let i=0;i<6;i++){

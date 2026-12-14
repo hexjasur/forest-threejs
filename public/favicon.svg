@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d3a2c"/>
+      <stop offset="1" stop-color="#0a1812"/>
+    </linearGradient>
+    <linearGradient id="tree" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b6ecc4"/>
+      <stop offset="1" stop-color="#5fb579"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- pine -->
+  <path d="M32 9 L43 27 L38 27 L47 40 L17 40 L26 27 L21 27 Z" fill="url(#tree)"/>
+  <rect x="29" y="40" width="6" height="8" rx="1" fill="#6b4a2e"/>
+  <!-- ember -->
+  <circle cx="32" cy="52" r="3.2" fill="#f2c58a"/>
+</svg>
