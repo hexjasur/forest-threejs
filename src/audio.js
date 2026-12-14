@@ -7,7 +7,13 @@ export const A = { ac: null, master: null, noiseBuf: null, rainGainNode: null,
 let env = { rain: () => 0, weather: () => '', wind: () => 0, day: () => 1 };
 export function setAudioEnv(e){ env = { ...env, ...e }; }
 
-export const rainVolume = () => 0.05 + (env.rain())*0.28;
+// rain only sounds in rain and storm weather, scaled by the rain slider
+const RAIN_BY_WEATHER = { clear: 0, cloudy: 0, fog: 0, snow: 0, rain: 1, storm: 1.5 };
+export const rainVolume = () => 0.28 * env.rain() * (RAIN_BY_WEATHER[env.weather()] ?? 0);
+// called every frame so the rain fades in and out with the weather
+export function updateRainGain(){
+  if(A.ac && A.rainGainNode) A.rainGainNode.gain.setTargetAtTime(rainVolume(), A.ac.currentTime, 0.6);
+}
 
 export function startAudio(){
   if(A.ac) return;
@@ -67,14 +73,14 @@ function scheduleThunder(){
 }
 function crackle(){
   if(!A.ac) return;
-  if(A.fireOn){
+  if(A.fireOn && Math.random() < 0.5){
     const t = A.ac.currentTime, s = A.ac.createBufferSource(); s.buffer = A.noiseBuf;
-    const bp = A.ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 1500+Math.random()*2500; bp.Q.value = 1.2;
-    const g = A.ac.createGain(); const v = 0.05 + Math.random()*0.12;
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.03+Math.random()*0.04);
+    const bp = A.ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 300 + Math.random()*500; bp.Q.value = 0.9;
+    const g = A.ac.createGain(); const v = 0.010 + Math.random()*0.012;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.04+Math.random()*0.05);
     s.connect(bp).connect(g).connect(A.master); s.start(t, Math.random()*2, 0.1);
   }
-  setTimeout(crackle, 60 + Math.random()*260);
+  setTimeout(crackle, 500 + Math.random()*1500);
 }
 function birdChirp(){
   if(!A.ac) return;
