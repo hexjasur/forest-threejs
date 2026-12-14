@@ -46,6 +46,26 @@ To mount into an existing page, add a container with the id `forest`:
 <div id="forest"></div>
 ```
 
+## Project structure
+
+`src/main.js` is the orchestrator: it builds the scene in order, keeps the shared `world` object and runs the frame loop. Each area of the scene is its own module, built with `await buildX(world)`, which returns the values the other modules need.
+
+| File | What it builds |
+| --- | --- |
+| `sky.js` | sky dome, sun glow, clouds |
+| `textures.js` | procedural canvas textures |
+| `environment.js` | terrain with the path, sea, wind shader, collision obstacles |
+| `vegetation.js` | trees (ez-tree), rocks and logs, grass and flowers, shore foam |
+| `camp.js` | fire, tents, benches |
+| `people.js` + `characters.js` | seated rigged characters (Quaternius, CC0) |
+| `creatures.js` | birds, butterflies, fireflies |
+| `weather.js` | rain, snow, god rays, weather and time presets |
+| `controls.js` | keyboard, mouse, touch, menu |
+| `player.js` | movement and collision |
+| `map.js` | mini map and big map |
+| `audio.js` | Web Audio (no files) |
+| `noise.js`, `terrain.js`, `config.js`, `geom.js` | shared maths, terrain height, constants, helpers |
+
 ## Controls
 
 | Action | Desktop | Mobile |

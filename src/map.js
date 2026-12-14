@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { SEA_Y, ISLAND_R, CAMP, TENT } from './config.js';
 
 // Mini map (heading-up, bottom-left), big map (M key) and the route to a clicked point.
