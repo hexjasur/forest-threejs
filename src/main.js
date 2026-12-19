@@ -92,7 +92,8 @@ const flameTmp = new THREE.Vector3();
 function animate(){
   requestAnimationFrame(animate);
   if((world.frameNo++ % 3) === 0){ map.drawNav(); map.updateNavText(); if(map.isOpen()) map.drawBig(); }
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = world.paused ? 0 : Math.min(rawDt, 0.05);   // paused: nothing moves
   world.seaT += dt;
   windUniform.value = world.seaT;
   for(const b of kindBases) b.update(world.seaT);

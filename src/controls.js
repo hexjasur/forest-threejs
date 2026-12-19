@@ -9,10 +9,19 @@ export async function buildControls(world){
   const keys = {};
   addEventListener('keydown', e => {
     if(e.code === 'Space'){ e.preventDefault(); if(!e.repeat) world.jumpQueued = true; }
-    if(e.code === 'Escape'){ if(world.map.isOpen()) world.map.toggle(false); else if(document.pointerLockElement !== canvas) toggleMenu(); }
+    if(e.code === 'Escape' && !e.repeat) onEscape();
     keys[e.code] = true;
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Esc: close a dialog, else close the map, else pause (or resume if already paused)
+  function onEscape(){
+    if(!confirmEl.hidden){ closeConfirm(); return; }
+    if(!world.entered) return;
+    if(world.map.isOpen()){ world.map.toggle(false); return; }
+    if(menu.classList.contains('rf-open')){ toggleMenu(false); lockPointer(); return; }
+    toggleMenu(true);
+  }
 
   const joy = {x:0, y:0};
   const ptrs = new Map();
@@ -58,6 +67,8 @@ export async function buildControls(world){
   // ================= menu =================
   const menu = document.getElementById('rf-menu');
   const toggleBtn = document.getElementById('rf-toggle');
+  const confirmEl = document.getElementById('rf-confirm');
+  const confirmNote = document.getElementById('rf-confirm-note');
   const startEl = document.getElementById('rf-start');
   const rainInput = document.getElementById('rf-rain');
   const rainVal = document.getElementById('rf-rain-val');
@@ -67,15 +78,31 @@ export async function buildControls(world){
   const fireBtn = document.getElementById('rf-fire');
   const birdsBtn = document.getElementById('rf-birds');
 
+  // pause: the menu opens over the frozen scene (world.paused stops time, movement and rain)
   function toggleMenu(force){
     const open = force ?? !menu.classList.contains('rf-open');
     if(open && document.pointerLockElement) document.exitPointerLock();
     menu.classList.toggle('rf-open', open);
+    world.paused = open && world.entered;
+    root.classList.toggle('rf-paused', world.paused);
+    if(world.entered && A.ac){ if(open) A.ac.suspend?.(); else A.ac.resume?.(); }
     toggleBtn.setAttribute('aria-expanded', String(open));
     toggleBtn.textContent = open ? 'Close' : 'Menu';
   }
   toggleBtn.addEventListener('click', () => toggleMenu());
   document.getElementById('rf-resume').addEventListener('click', () => { toggleMenu(false); lockPointer(); });
+  document.getElementById('rf-map').addEventListener('click', () => { toggleMenu(false); world.map.toggle(true); });
+
+  // quit: confirm first; Yes tries to close the tab (browsers only allow this for tabs opened by a script)
+  function openConfirm(){ confirmNote.hidden = true; confirmEl.hidden = false; document.getElementById('rf-quit-no').focus(); }
+  function closeConfirm(){ confirmEl.hidden = true; }
+  document.getElementById('rf-quit').addEventListener('click', openConfirm);
+  document.getElementById('rf-quit-no').addEventListener('click', closeConfirm);
+  document.getElementById('rf-quit-yes').addEventListener('click', () => {
+    window.close();
+    setTimeout(() => { if(!window.closed) confirmNote.hidden = false; }, 200);
+  });
+  confirmEl.addEventListener('click', e => { if(e.target === confirmEl) closeConfirm(); });
 
   // mouse lock: the cursor disappears inside the scene; Esc releases it and opens the menu
   const coarse = matchMedia('(pointer:coarse)').matches;

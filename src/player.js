@@ -12,6 +12,7 @@ export async function buildPlayer(world){
   const fwd = new THREE.Vector3(), right = new THREE.Vector3();
   const clock = new THREE.Clock();
   const PLAYER_R = 0.4;
+  const STEP = 0.5;               // highest ledge you walk up without jumping (logs, benches, low rocks)
 
   // standing surface under the player: terrain, or the top of a low obstacle (log, bench, rock) that is within step reach
   function surfaceY(x,z,feet){
@@ -19,17 +20,17 @@ export async function buildPlayer(world){
     for(const o of obstacles){
       if(o.top === undefined || o.top === Infinity) continue;
       const dx = x - o.x, dz = z - o.z, rr = o.r + PLAYER_R*0.5;
-      if(dx*dx + dz*dz < rr*rr && o.top > y && o.top <= feet + 0.4) y = o.top;
+      if(dx*dx + dz*dz < rr*rr && o.top > y && o.top <= feet + STEP + 0.05) y = o.top;
     }
     return y;
   }
 
   // can the player's body be at (x,z) with feet at this height?
-  // low obstacles are ignored once the feet are above their top (step up / jump onto them)
+  // a ledge blocks you until your feet are within STEP of its top, so a jump lifts you onto it
   function walkable(x,z,feet){
     if(getHeight(x,z) <= SEA_Y - 0.3) return false;      // wade a little, not deeper
     for(const o of obstacles){
-      if(o.top !== undefined && o.top <= feet + 0.35) continue;
+      if(o.top !== undefined && o.top <= feet + STEP) continue;
       const dx = x - o.x, dz = z - o.z, r = o.r + PLAYER_R;
       if(dx*dx + dz*dz < r*r) return false;
     }

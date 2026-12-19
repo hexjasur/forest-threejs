@@ -109,14 +109,36 @@
   .rf-toggle{position:absolute;top:14px;left:14px;z-index:4;padding:9px 18px;background:var(--rf-bg);border-color:rgba(238,245,240,.14);font-size:13px;letter-spacing:.02em}
 
   /* ===== menu ===== */
-  .rf-menu{position:absolute;top:60px;left:14px;width:min(304px,calc(100% - 28px));max-height:calc(100% - 84px);overflow:auto;box-sizing:border-box;padding:20px 20px 18px;
-    background:var(--rf-panel);border:1px solid var(--rf-line);border-radius:var(--rf-radius);box-shadow:var(--rf-shadow);
-    z-index:4;scrollbar-width:thin;scrollbar-color:rgba(238,245,240,.18) transparent;
-    transform-origin:top left;transition:opacity .3s ease,transform .3s cubic-bezier(.2,.7,.2,1)}
-  .rf-menu:not(.rf-open){opacity:0;transform:translateY(-8px) scale(.98);pointer-events:none}
-  .rf-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px}
-  .rf-menu h2{margin:0;font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:24px;letter-spacing:-.005em}
-  .rf-menu .rf-meta{margin:0 0 4px;font-size:12px;color:var(--rf-muted)}
+  /* pause menu: centred over a darkened, blurred scene (shown while paused) */
+  .rf-backdrop{position:absolute;inset:0;z-index:5;background:radial-gradient(ellipse at center,rgba(3,8,6,.66),rgba(3,8,6,.9));
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .rf-root.rf-paused .rf-backdrop{opacity:1;pointer-events:auto}
+  .rf-menu{position:absolute;left:50%;top:50%;width:min(440px,calc(100% - 32px));max-height:calc(100% - 40px);overflow:auto;box-sizing:border-box;padding:30px 30px 24px;
+    background:var(--rf-panel);border:1px solid var(--rf-line);border-radius:28px;box-shadow:var(--rf-shadow);
+    z-index:6;scrollbar-width:thin;scrollbar-color:rgba(238,245,240,.18) transparent;
+    transform:translate(-50%,-50%);transition:opacity .3s ease,transform .3s cubic-bezier(.2,.7,.2,1)}
+  .rf-menu:not(.rf-open){opacity:0;transform:translate(-50%,-46%) scale(.97);pointer-events:none}
+  .rf-head{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:2px}
+  .rf-menu h2{margin:0;font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:30px;letter-spacing:-.005em}
+  .rf-menu .rf-meta{margin:2px 0 0;font-size:12px;color:var(--rf-muted);text-align:center}
+  .rf-stack{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+  .rf-stack .rf-btn{width:100%;box-sizing:border-box;padding:13px 16px;border-radius:14px;font-size:14px;text-align:center}
+  .rf-stack .rf-btn.rf-primary{padding:14px 16px;font-size:15px}
+  .rf-stack .rf-btn.rf-primary::after{content:none}
+  .rf-btn.rf-danger:hover{border-color:rgba(255,130,120,.5);color:#ffb8b0;background:rgba(255,110,100,.08)}
+  .rf-kbd-hint{margin:14px 0 0;text-align:center;font-size:11.5px;color:var(--rf-muted)}
+  /* quit confirmation */
+  .rf-confirm{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(3,8,6,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:rf-fade .2s ease both}
+  .rf-confirm-card{width:min(360px,100%);box-sizing:border-box;padding:30px 28px 24px;text-align:center;border-radius:24px;background:var(--rf-panel);border:1px solid var(--rf-line);box-shadow:var(--rf-shadow);animation:rf-rise .35s cubic-bezier(.2,.7,.2,1) both}
+  .rf-confirm-card h3{margin:0;font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:26px}
+  .rf-confirm-card p{margin:10px 0 0;font-size:13.5px;color:var(--rf-muted);line-height:1.5}
+  .rf-confirm-card .rf-note{color:#f2c58a}
+  .rf-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+  .rf-confirm-actions .rf-btn{padding:12px;border-radius:14px;font-size:14px}
+  .rf-confirm-actions .rf-btn.rf-primary{padding:12px;font-size:14px}
+  .rf-confirm-actions .rf-btn.rf-primary::after{content:none}
+  .rf-confirm-actions .rf-btn.rf-yes{background:rgba(255,110,100,.14);border-color:rgba(255,130,120,.45);color:#ffd0c9}
+  .rf-confirm-actions .rf-btn.rf-yes:hover{background:rgba(255,110,100,.24)}
   .rf-sec{margin-top:18px}
   .rf-sec > .rf-lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--rf-muted);margin-bottom:9px}
   .rf-sec > .rf-lbl b{color:var(--rf-accent);font-weight:600;letter-spacing:.02em;text-transform:none;font-size:12px;font-variant-numeric:tabular-nums}
@@ -130,6 +152,7 @@
   .rf-menu input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#f4fbf6;box-shadow:0 0 0 4px rgba(143,211,160,.25),0 2px 6px rgba(0,0,0,.4)}
   .rf-menu input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#f4fbf6;box-shadow:0 0 0 4px rgba(143,211,160,.25)}
   .rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rf-menu .rf-sec > .rf-lbl{margin-bottom:9px}
   .rf-grid .rf-btn{width:100%;box-sizing:border-box;padding:10px 10px;font-size:12.5px;border-radius:12px;text-align:center}
   .rf-grid .rf-btn.rf-on{background:rgba(143,211,160,.16);border-color:rgba(143,211,160,.5)}
   .rf-grid .rf-btn.rf-on::before{content:"";display:inline-block;width:6px;height:6px;margin-right:7px;border-radius:50%;background:var(--rf-accent);box-shadow:0 0 8px var(--rf-accent);vertical-align:2px}
@@ -171,7 +194,7 @@
   .rf-touch{display:none;position:absolute;right:16px;bottom:16px;gap:12px;z-index:4}
   .rf-touch .rf-btn{width:76px;height:76px;padding:0;border-radius:50%;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:rgba(10,22,18,.6)}
   @media (pointer:coarse){ .rf-touch{display:flex} }
-  @media (max-width:600px){ .rf-menu{width:min(276px,calc(100% - 28px))} .rf-card{padding:30px 22px 24px} .rf-title{font-size:44px} }
+  @media (max-width:600px){ .rf-menu{padding:24px 20px 20px} .rf-card{padding:30px 22px 24px} .rf-title{font-size:44px} }
   @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
 </style>
 </head>
@@ -220,9 +243,17 @@
     </div>
   </div>
 
-  <nav class="rf-menu" id="rf-menu" aria-label="Scene menu">
-    <div class="rf-head"><h2>Forest</h2></div>
-    <p class="rf-meta">Weather, time and sound</p>
+  <div class="rf-backdrop" aria-hidden="true"></div>
+
+  <nav class="rf-menu" id="rf-menu" aria-label="Pause menu">
+    <div class="rf-head"><h2>Paused</h2><p class="rf-meta">Forest · the scene is frozen</p></div>
+
+    <div class="rf-stack">
+      <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
+      <button class="rf-btn" id="rf-map">Map (M)</button>
+      <button class="rf-btn" id="rf-fs">Fullscreen</button>
+      <button class="rf-btn" id="rf-quit" aria-haspopup="dialog">Quit</button>
+    </div>
 
     <div class="rf-sec">
       <div class="rf-lbl">Weather</div>
@@ -257,8 +288,6 @@
         <button class="rf-btn rf-on" id="rf-fire">Fire: on</button>
         <button class="rf-btn rf-on" id="rf-birds">Birds: on</button>
         <button class="rf-btn" id="rf-sound">Sound: on</button>
-        <button class="rf-btn" id="rf-fs">Fullscreen</button>
-        <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
       </div>
     </div>
 
@@ -271,10 +300,23 @@
         <kbd>Space</kbd> jump<br>
         <kbd>C</kbd> or <kbd>Ctrl</kbd> crouch<br>
         <kbd>M</kbd> map<br>
-        <kbd>Esc</kbd> menu
+        <kbd>Esc</kbd> pause / resume
       </div>
     </details>
+    <p class="rf-kbd-hint">Esc resumes · click the scene to continue</p>
   </nav>
+
+  <div class="rf-confirm" id="rf-confirm" hidden>
+    <div class="rf-confirm-card" role="dialog" aria-modal="true" aria-labelledby="rf-confirm-title">
+      <h3 id="rf-confirm-title">Quit Forest?</h3>
+      <p>This closes the browser tab.</p>
+      <p class="rf-note" id="rf-confirm-note" hidden>Your browser blocked closing this tab. Please close it yourself.</p>
+      <div class="rf-confirm-actions">
+        <button class="rf-btn" id="rf-quit-no">No</button>
+        <button class="rf-btn rf-yes" id="rf-quit-yes">Yes</button>
+      </div>
+    </div>
+  </div>
 
   <div class="rf-touch">
     <button class="rf-btn" id="rf-crouch">Crouch</button>
