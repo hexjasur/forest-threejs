@@ -195,6 +195,66 @@
   .rf-touch .rf-btn{width:76px;height:76px;padding:0;border-radius:50%;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:rgba(10,22,18,.6)}
   @media (pointer:coarse){ .rf-touch{display:flex} }
   @media (max-width:600px){ .rf-menu{padding:24px 20px 20px} .rf-card{padding:30px 22px 24px} .rf-title{font-size:44px} }
+  /* ===== visual pass: square panels with corner brackets, no pill shapes ===== */
+  :root{ --rf-radius: 0px; --rf-bracket: #8fd3a0; }
+  .rf-panel-x{
+    background:
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 18px 2px no-repeat,
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 2px 18px no-repeat,
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 18px 2px no-repeat,
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 2px 18px no-repeat,
+      var(--rf-panel);
+    border:1px solid var(--rf-line); border-radius:0; box-shadow:0 28px 70px rgba(0,0,0,.5);
+  }
+  .rf-card, .rf-menu, .rf-bm-card, .rf-confirm-card{ border-radius:0 !important; }
+  .rf-card{ background:var(--rf-panel) !important; }
+  .rf-menu, .rf-bm-card, .rf-confirm-card{ background:
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 18px 2px no-repeat,
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 2px 18px no-repeat,
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 18px 2px no-repeat,
+      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 2px 18px no-repeat,
+      var(--rf-panel) !important; }
+  .rf-btn{ border-radius:0 !important; letter-spacing:.04em; text-transform:uppercase; font-size:12px !important; }
+  .rf-btn.rf-primary{ background:var(--rf-accent) !important; color:var(--rf-accent-ink) !important; box-shadow:none !important; }
+  .rf-chip{ border-radius:0 !important; }
+  .rf-chip.rf-on{ border-radius:0 !important; box-shadow:none; }
+  .rf-toggle{ border-radius:0 !important; }
+  .rf-nav{ border-radius:0 !important; border:1px solid var(--rf-bracket) !important; }
+  .rf-menu select, .rf-menu input[type=range]{ border-radius:0; }
+  .rf-menu input[type=range]::-webkit-slider-thumb{ border-radius:0 !important; }
+  .rf-grid .rf-btn.rf-on::before{ border-radius:0; }
+  .rf-confirm-card{ animation:rf-rise .35s cubic-bezier(.2,.7,.2,1) both; }
+
+  /* pause menu: compact, no scrolling */
+  .rf-menu{ width:min(400px,calc(100% - 32px)); max-height:none; overflow:visible; padding:26px 26px 20px; }
+  .rf-menu .rf-head h2{ font-size:28px; }
+  .rf-menu .rf-stack{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+  .rf-menu .rf-stack .rf-btn.rf-primary{ grid-column:1 / -1; }
+  .rf-menu .rf-sec{ margin-top:14px; }
+  .rf-menu .rf-sec > .rf-lbl{ margin-bottom:8px; font-size:10px; }
+  .rf-menu .rf-chips{ gap:5px; }
+  .rf-menu .rf-chip{ padding:6px 10px; font-size:12px; }
+  .rf-menu .rf-grid{ grid-template-columns:1fr 1fr 1fr; }
+  .rf-menu .rf-grid .rf-btn{ padding:9px 6px; font-size:11px !important; }
+  .rf-kbd-hint{ margin-top:14px; font-size:10.5px; letter-spacing:.06em; }
+  .rf-menu .rf-kbd-hint kbd{ margin:0 1px; }
+
+  /* compact big map: header always visible, map fits the viewport */
+  .rf-bm-card{ width:min(780px,100%); max-height:calc(100% - 28px); overflow:hidden; padding:14px 16px; box-sizing:border-box; display:flex; flex-direction:column; }
+  .rf-bm-head{ margin-bottom:10px; gap:8px; }
+  .rf-bm-head b{ font-size:20px; }
+  .rf-bm-head .rf-btn{ padding:7px 12px; font-size:10.5px !important; }
+  .rf-bm-head span{ font-size:11px; }
+  #rf-bm-canvas{ width:auto; max-width:100%; height:min(56vh,520px); aspect-ratio:900/640; margin:0 auto; border-radius:0; }
+  .rf-bm-legend{ margin-top:10px; gap:12px; font-size:11px; }
+
+  /* start screen: keep the orb, add the GitHub link */
+  .rf-card{ width:min(440px,100%); }
+  .rf-card .rf-start-links{ display:flex; gap:8px; margin-top:10px; }
+  .rf-card .rf-start-links .rf-btn{ flex:1; padding:11px 12px; }
+  .rf-gh{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:var(--rf-fg); }
+  .rf-gh svg{ width:15px; height:15px; fill:currentColor; }
+
   @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
 </style>
 </head>
@@ -213,6 +273,12 @@
         <div class="rf-tip" id="rf-tip"></div>
       </div>
       <button class="rf-btn rf-primary" id="rf-enter">Start</button>
+      <div class="rf-start-links">
+        <a class="rf-btn rf-gh" href="https://github.com/hexjasur/forest-threejs" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
+        </a>
+      </div>
     </div>
   </div>
 
@@ -245,14 +311,14 @@
 
   <div class="rf-backdrop" aria-hidden="true"></div>
 
-  <nav class="rf-menu" id="rf-menu" aria-label="Pause menu">
+  <nav class="rf-menu rf-panel-x" id="rf-menu" aria-label="Pause menu">
     <div class="rf-head"><h2>Paused</h2><p class="rf-meta">Forest · the scene is frozen</p></div>
 
     <div class="rf-stack">
       <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
       <button class="rf-btn" id="rf-map">Map (M)</button>
       <button class="rf-btn" id="rf-fs">Fullscreen</button>
-      <button class="rf-btn" id="rf-quit" aria-haspopup="dialog">Quit</button>
+      <button class="rf-btn rf-danger" id="rf-quit" aria-haspopup="dialog">Quit</button>
     </div>
 
     <div class="rf-sec">
@@ -291,19 +357,7 @@
       </div>
     </div>
 
-    <details>
-      <summary>Controls</summary>
-      <div>
-        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move<br>
-        Mouse: look around (click the scene to lock it)<br>
-        <kbd>Shift</kbd> run<br>
-        <kbd>Space</kbd> jump<br>
-        <kbd>C</kbd> or <kbd>Ctrl</kbd> crouch<br>
-        <kbd>M</kbd> map<br>
-        <kbd>Esc</kbd> pause / resume
-      </div>
-    </details>
-    <p class="rf-kbd-hint">Esc resumes · click the scene to continue</p>
+    <p class="rf-kbd-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>C</kbd> crouch · <kbd>M</kbd> map · <kbd>Esc</kbd> resume</p>
   </nav>
 
   <div class="rf-confirm" id="rf-confirm" hidden>

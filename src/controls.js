@@ -85,7 +85,6 @@ export async function buildControls(world){
     menu.classList.toggle('rf-open', open);
     world.paused = open && world.entered;
     root.classList.toggle('rf-paused', world.paused);
-    if(world.entered && A.ac){ if(open) A.ac.suspend?.(); else A.ac.resume?.(); }
     toggleBtn.setAttribute('aria-expanded', String(open));
     toggleBtn.textContent = open ? 'Close' : 'Menu';
   }

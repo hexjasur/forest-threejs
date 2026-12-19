@@ -93,7 +93,10 @@ function animate(){
   requestAnimationFrame(animate);
   if((world.frameNo++ % 3) === 0){ map.drawNav(); map.updateNavText(); if(map.isOpen()) map.drawBig(); }
   const rawDt = clock.getDelta();
-  const dt = world.paused ? 0 : Math.min(rawDt, 0.05);   // paused: nothing moves
+  // frozen while the pause menu or the big map is open: time, rain, sea and movement stop
+  const frozen = !!world.paused || map.isOpen();
+  if(frozen !== world.wasFrozen){ world.wasFrozen = frozen; if(A.ac){ frozen ? A.ac.suspend?.() : A.ac.resume?.(); } }
+  const dt = frozen ? 0 : Math.min(rawDt, 0.05);
   world.seaT += dt;
   windUniform.value = world.seaT;
   for(const b of kindBases) b.update(world.seaT);
