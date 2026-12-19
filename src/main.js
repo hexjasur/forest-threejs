@@ -10,6 +10,7 @@ import { buildTextures } from './textures.js';
 import { buildEnvironment } from './environment.js';
 import { buildVegetation } from './vegetation.js';
 import { buildCamp } from './camp.js';
+import { buildSculpture } from './sculpture.js';
 import { buildCreatures } from './creatures.js';
 import { buildWeather } from './weather.js';
 import { buildControls } from './controls.js';
@@ -70,6 +71,7 @@ scene.add(campLight);
   Object.assign(world, await buildEnvironment(world));
   Object.assign(world, await buildVegetation(world));
   Object.assign(world, await buildCamp(world));
+  Object.assign(world, await buildSculpture(world));
   Object.assign(world, await buildCreatures(world));
   Object.assign(world, await buildWeather(world));
   // sound block: reads the weather state from world
