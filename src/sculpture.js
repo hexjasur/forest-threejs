@@ -29,7 +29,7 @@ function buildPedestal(){
     m.castShadow = m.receiveShadow = true;
     g.add(m);
   }
-  return { group: g, top: top + POST_H };
+  return { group: g, top };   // model stands on the light slab; posts are only decoration
 }
 
 export async function buildSculpture(world){
@@ -45,7 +45,7 @@ export async function buildSculpture(world){
   model.scale.setScalar(s);
   model.traverse(o => { if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
 
-  // pedestal on the ground, sculpture standing on top of its posts' plane
+  // pedestal on the ground; the sculpture's feet rest on the top slab
   const ground = getHeight(SPOT.x, SPOT.z);
   const ped = buildPedestal();
   ped.group.position.set(SPOT.x, ground, SPOT.z);
