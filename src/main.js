@@ -136,7 +136,7 @@ function animate(){
   for(const s of shafts){
     s.mesh.quaternion.copy(shaftQuat);
     s.mesh.position.set(s.gx + cur.dir.x*30, s.gy + cur.dir.y*30, s.gz + cur.dir.z*30);
-    shaftU.uOp.value = daylight * 0.14;
+    shaftU.uOp.value = daylight * 0.45;
     shaftU.uColor.value.copy(cur.sun);
   }
 
