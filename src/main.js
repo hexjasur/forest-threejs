@@ -71,7 +71,7 @@ scene.add(campLight);
   Object.assign(world, await buildEnvironment(world));
   Object.assign(world, await buildVegetation(world));
   Object.assign(world, await buildCamp(world));
-  // Object.assign(world, await buildSculpture(world));   // temporarily disabled to test graphics
+  Object.assign(world, await buildSculpture(world));
   Object.assign(world, await buildCreatures(world));
   Object.assign(world, await buildWeather(world));
   // sound block: reads the weather state from world

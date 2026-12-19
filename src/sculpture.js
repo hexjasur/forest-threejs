@@ -38,6 +38,19 @@ export async function buildSculpture(world){
   const gltf = await new GLTFLoader().loadAsync(BASE + 'models/sculpture.glb');
   const model = gltf.scene;
 
+  // the file carries its own punctual lights (KHR_lights_punctual); they would light the whole scene, so drop them
+  const lights = [];
+  model.traverse(o => { if(o.isLight) lights.push(o); });
+  lights.forEach(l => l.removeFromParent());
+
+  // the file's metallic=1 has no environment map to reflect here, so render it as a matte material
+  model.traverse(o => {
+    if(o.isMesh){
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach(m => { if(m.isMeshStandardMaterial){ m.metalness = 0; m.roughness = 0.8; } });
+    }
+  });
+
   // fit the model to TARGET_H
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3());
