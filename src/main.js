@@ -135,14 +135,7 @@ function animate(){
   scene.fog.density = cur.fogD;
 
   // light shafts through the trees
-  const daylight = cur.day * (1 - 0.7*cur.cover);
-  const shaftQuat = new THREE.Quaternion().setFromUnitVectors(Y, cur.dir);
-  for(const s of shafts){
-    s.mesh.quaternion.copy(shaftQuat);
-    s.mesh.position.set(s.gx + cur.dir.x*30, s.gy + cur.dir.y*30, s.gz + cur.dir.z*30);
-    shaftU.uOp.value = daylight * 0.45;
-    shaftU.uColor.value.copy(cur.sun);
-  }
+  // (light shafts were removed; the shafts array is empty)
 
   // campfire
   const flick = 0.85 + 0.15*Math.sin(world.seaT*17) + 0.1*Math.sin(world.seaT*31.3);

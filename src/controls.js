@@ -19,7 +19,8 @@ export async function buildControls(world){
     if(!confirmEl.hidden){ closeConfirm(); return; }
     if(!world.entered) return;
     if(world.map.isOpen()){ world.map.toggle(false); return; }
-    if(menu.classList.contains('rf-open')){ toggleMenu(false); lockPointer(); return; }
+    // resume without re-locking: a lock request right after Esc can bounce straight back into the pause menu
+    if(menu.classList.contains('rf-open')){ world.resumedAt = performance.now(); toggleMenu(false); return; }
     toggleMenu(true);
   }
 
@@ -112,7 +113,8 @@ export async function buildControls(world){
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
     root.classList.toggle('rf-locked', locked);
-    if(!locked && world.entered && !world.map.isOpen()) toggleMenu(true);
+    const justResumed = performance.now() - (world.resumedAt || 0) < 600;
+    if(!locked && world.entered && !world.map.isOpen() && !justResumed) toggleMenu(true);
   });
   canvas.addEventListener('click', () => lockPointer());
 

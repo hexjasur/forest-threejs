@@ -177,6 +177,7 @@
   .rf-nav-compass span{position:absolute;top:1px;font-size:10.5px;font-weight:700;color:#ff6a6a}
   .rf-nav-compass::after{content:"";position:absolute;width:2px;height:14px;bottom:50%;background:rgba(255,255,255,.2)}
   .rf-root:has(.rf-menu.rf-open) .rf-nav{opacity:0;pointer-events:none}
+  .rf-root:has(.rf-start:not(.rf-hidden)) .rf-nav{display:none}
   @media (max-width:600px){ .rf-nav{width:176px;height:110px;left:10px;bottom:10px} .rf-nav-dist{font-size:12.5px} .rf-nav-compass{width:24px;height:24px} }
 
   /* ===== big map (M) ===== */

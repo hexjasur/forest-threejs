@@ -16,14 +16,7 @@ export async function buildWeather(world){
     fragmentShader: `uniform vec3 uColor; uniform float uOp; varying vec2 vUv;
       void main(){ float a = sin(vUv.y*3.14159) * uOp; gl_FragColor = vec4(pow(uColor, vec3(1.0/2.2)), a); }`
   });
-  const shafts = [];
-  for(let i=0;i<6;i++){
-    const gx = (rand()-0.5)*90, gz = (rand()-0.5)*90;
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 2.5, 60, 14, 1, true), shaftMat);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    shafts.push({ mesh, gx, gz, gy: getHeight(gx,gz) });
-  }
+  const shafts = [];   // god rays removed: no light beams through the trees
 
   await report('Rain & snow');
   // ================= rain / snow =================
