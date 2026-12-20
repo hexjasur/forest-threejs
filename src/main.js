@@ -62,9 +62,9 @@ scene.add(campLight);
 
   const world = {
     report, renderer, scene, camera, sun, hemi, campLight, resize, root, host,
-    entered: false, rainLevel: 0.55, weatherKey: 'rain', timeKey: 'noon', splashAcc: 0,
+    entered: false, rainLevel: 0, weatherKey: 'clear', timeKey: 'noon', splashAcc: 0,
     jumpQueued: false, touchCrouch: false, yaw: 0, pitch: 0, seaT: 0, frameNo: 0,
-    rainCount: Math.floor(RAIN*0.55)
+    rainCount: 0
   };
   Object.assign(world, await buildSky(world));
   Object.assign(world, await buildTextures(world));

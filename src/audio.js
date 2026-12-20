@@ -31,8 +31,11 @@ export function startAudio(){
   src.start();
   scheduleDrip(); scheduleThunder(); scheduleWaves(); scheduleWind(); crackle(); birdChirp();
 }
+// only in rain and storm: the pitched drips are the rain artefacts
+const wetWeather = () => (RAIN_BY_WEATHER[env.weather()] ?? 0) > 0 && env.rain() > 0;
 function scheduleDrip(){
   if(!A.ac) return;
+  if(!wetWeather()){ setTimeout(scheduleDrip, 1500); return; }
   const t = A.ac.currentTime, o = A.ac.createOscillator(); o.type = 'sine';
   const f = 700 + Math.random()*900;
   o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f*0.6, t+0.12);
@@ -62,6 +65,7 @@ function scheduleWind(){
 }
 function scheduleThunder(){
   if(!A.ac) return;
+  if(!wetWeather()){ setTimeout(scheduleThunder, 4000); return; }
   const t = A.ac.currentTime, s = A.ac.createBufferSource(); s.buffer = A.noiseBuf;
   const lp = A.ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 160;
   const g = A.ac.createGain();
