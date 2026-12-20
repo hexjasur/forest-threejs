@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { getHeight } from './terrain.js';
 import { CAMP } from './config.js';
 
@@ -35,7 +36,9 @@ function buildPedestal(){
 export async function buildSculpture(world){
   const { scene, obstacles, report } = world;
   await report('Sculpture');
-  const gltf = await new GLTFLoader().loadAsync(BASE + 'models/sculpture.glb');
+  // v2: meshopt-compressed, WebP textures at 1024 px (about 5 MB instead of 42 MB)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.loadAsync(BASE + 'models/sculpture-v2.glb');
   const model = gltf.scene;
 
   // the file carries its own punctual lights (KHR_lights_punctual); they would light the whole scene, so drop them
