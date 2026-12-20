@@ -5,25 +5,29 @@ An interactive 3D forest walk built with Three.js. Procedural terrain, a sea sho
 ![Start screen](docs/screenshots/start.png)
 ![Campsite close-up](docs/screenshots/camp.png)
 ![Scene](docs/screenshots/scene.png)
+![Pause menu](docs/screenshots/menu.png)
 
 ## Features
 
 - Procedural terrain, forest edge bounded by sea
 - ~200 trees (6 kinds), with collision so you can't walk through them
 - Wind sway on trees and grass
-- Weather: Clear, Cloudy, Light rain, Storm, Fog, Snow
+- Weather: Clear (default), Cloudy, Light rain, Storm, Fog, Snow
 - Time of day: Morning, Noon, Evening, Night
-- Sky with clouds, sun glow, god rays
+- Sky with clouds and sun glow
 - Campsite: two tents, campfire, two benches on a fallen log (1 man + 1 girl each)
+- A sculpture on a two-tone pedestal beside the camp (`public/models/sculpture-v2.glb`, meshopt-compressed)
+- Physics: ledges up to 0.5 m are walked onto, taller ones need a jump (about 1.3 m reach)
+- Pause menu (Esc or Menu button): freezes time, weather, sound and movement; Quit asks for confirmation
 - People randomly turn their heads toward you when you get close
 - Birds, butterflies, fireflies, grass, flowers, rocks, path, shore foam
-- Procedural sound with Web Audio (rain, thunder, waves, wind, fire, birds)
-- Minimap (bottom-left)
+- Procedural sound with Web Audio (rain, thunder, waves, wind, fire, birds); rain sounds only play in rain and storm
+- Minimap (bottom-left) and big map (M), which also pauses the scene
 - Desktop and mobile (touch Jump / Crouch buttons)
 
 ## Loading
 
-Press **Start**: the scene is built step by step with a progress bar. When it says ready, press **Enter the forest**. Click the scene to lock the mouse; press **Esc** to release it and open the menu.
+Press **Start**: the scene is built step by step with a progress bar. When it says ready, press **Enter the forest**. Click the scene to lock the mouse. Press **Esc** to pause and open the menu, press **Esc** again (or click the scene) to resume.
 
 ## Run
 
@@ -57,9 +61,10 @@ To mount into an existing page, add a container with the id `forest`:
 | `environment.js` | terrain with the path, sea, wind shader, collision obstacles |
 | `vegetation.js` | trees (ez-tree), rocks and logs, grass and flowers, shore foam |
 | `camp.js` | fire, tents, benches |
+| `sculpture.js` | the sculpture on its pedestal (meshopt GLB) |
 | `people.js` + `characters.js` | seated rigged characters (Quaternius, CC0) |
 | `creatures.js` | birds, butterflies, fireflies |
-| `weather.js` | rain, snow, god rays, weather and time presets |
+| `weather.js` | rain, snow, weather and time presets |
 | `controls.js` | keyboard, mouse, touch, menu |
 | `player.js` | movement and collision |
 | `map.js` | mini map and big map |
@@ -75,8 +80,10 @@ To mount into an existing page, add a container with the id `forest`:
 | Jump | Space | Jump button |
 | Crouch | C or Ctrl | Crouch button |
 | Look around | Drag mouse | Drag |
-| Menu | Esc | Menu button |
+| Pause menu | Esc (again to resume) | Menu button |
+| Big map | M | Map button |
 | Mouse look | Mouse move (after clicking the scene) | Drag |
+| Jump onto ledges | Jump next to a log, bench or rock (up to about 1.3 m) | Jump button |
 
 ## Stack
 
