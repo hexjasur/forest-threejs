@@ -276,5 +276,58 @@ export async function buildVegetation(world){
     scene.add(foam);
   }
 
+  // ================= bushes (CC0, flo-bit/low-poly-asset-packs, public/models/bushes) =================
+  // added last so the random stream used by the trees above is not shifted by this section
+  {
+    const BUSH_FILES = ['bush_1', 'bush_2', 'bush_3', 'bush_4', 'bush_5', 'bush_berries_1', 'bush_berries_2'];
+    const BUSH_COUNT = 420;
+    const kinds = [];   // per bush model: its meshes, baked to a 1.3 m tall unit bush
+    for(const name of BUSH_FILES){
+      try{
+        const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/bushes/' + name + '.glb');
+        gltf.scene.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(gltf.scene);
+        const c = b.getCenter(new THREE.Vector3());
+        const k = 1.3 / Math.max(b.getSize(new THREE.Vector3()).y, 0.01);
+        const fix = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-c.x, -b.min.y, -c.z));
+        const parts = [];
+        gltf.scene.traverse(o => {
+          if(!o.isMesh) return;
+          const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+          const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(fix, o.matrixWorld));
+          if(mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+          parts.push({ geo, mat: addWind(Object.assign(mat.clone(), { side: THREE.DoubleSide })) });
+        });
+        if(parts.length) kinds.push(parts);
+      } catch(err) { console.warn(name + '.glb not loaded', err); }
+    }
+    if(kinds.length){
+      const placements = kinds.map(() => []);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), Yup = new THREE.Vector3(0, 1, 0);
+      let placed = 0, tries = 0;
+      while(placed < BUSH_COUNT && tries < BUSH_COUNT * 6){
+        tries++;
+        const a = rand()*Math.PI*2, d = 6 + Math.sqrt(rand())*(SHORE_START - 8);
+        const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
+        const k = Math.floor(rand()*kinds.length), s = 0.7 + rand()*0.7, ry = rand()*Math.PI*2;
+        if(y < SEA_Y + 0.6 || inBeach(x,z) || inBridgeZone(x,z) || nearCamp(x,z,6) || Math.abs(x - PATH_X(z)) < 2.5) continue;
+        q.setFromAxisAngle(Yup, ry);
+        m.compose(pos.set(x, y, z), q, sc.set(s, s, s));
+        placements[k].push(m.clone());
+        placed++;
+      }
+      kinds.forEach((parts, k) => {
+        const list = placements[k];
+        if(!list.length) return;
+        for(const part of parts){
+          const inst = new THREE.InstancedMesh(part.geo, part.mat, list.length);
+          list.forEach((mx, i) => inst.setMatrixAt(i, mx));
+          inst.instanceMatrix.needsUpdate = true;
+          scene.add(inst);
+        }
+      });
+    }
+  }
+
   return { forestTrees, kindBases, trunkMat };
 }

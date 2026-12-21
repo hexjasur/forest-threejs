@@ -11,7 +11,7 @@ An interactive 3D forest walk built with Three.js. Procedural terrain, a sea sho
 
 - Procedural terrain, forest edge bounded by sea
 - ~200 trees (6 kinds), with collision so you can't walk through them
-- Wind sway on trees and grass
+- Bushes: 7 CC0 low-poly models (`public/models/bushes`, see the license file there), wind sway on trees, grass and bushes
 - Weather: Clear (default), Cloudy, Light rain, Storm, Fog, Snow
 - Time of day: Morning, Noon, Evening, Night
 - Sky with clouds and sun glow
@@ -92,3 +92,4 @@ To mount into an existing page, add a container with the id `forest`:
 - [three](https://www.npmjs.com/package/three) 0.187
 - [@dgreenheck/ez-tree](https://www.npmjs.com/package/@dgreenheck/ez-tree) 1.1
 - [Vite](https://vitejs.dev/)
+- Bushes: [flo-bit/low-poly-asset-packs](https://github.com/flo-bit/low-poly-asset-packs) (CC0)

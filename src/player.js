@@ -6,6 +6,9 @@ import { getHeight } from './terrain.js';
 // player: built from main.js in order; state comes in on `world`, exports go back on it
 export async function buildPlayer(world){
   const { joy, keys, obstacles, report } = world;
+  // bridge decks (walkable surfaces over water) and walls (solid rectangles), filled by bridge.js
+  const decks = world.decks || [], walls = world.walls || [];
+  const deckAt = (x,z) => decks.find(d => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1);
   await report('Player');
   // ================= player + collision =================
   const player = { x: 0, z: 0, feet: getHeight(0,0), vy: 0, grounded: true, eye: EYE_STAND };
@@ -17,6 +20,8 @@ export async function buildPlayer(world){
   // standing surface under the player: terrain, or the top of a low obstacle (log, bench, rock) that is within step reach
   function surfaceY(x,z,feet){
     let y = getHeight(x,z);
+    const d = deckAt(x,z);
+    if(d && d.y <= feet + STEP + 0.05) y = Math.max(y, d.y);   // deck top within step reach
     for(const o of obstacles){
       if(o.top === undefined || o.top === Infinity) continue;
       const dx = x - o.x, dz = z - o.z, rr = o.r + PLAYER_R*0.5;
@@ -28,7 +33,11 @@ export async function buildPlayer(world){
   // can the player's body be at (x,z) with feet at this height?
   // a ledge blocks you until your feet are within STEP of its top, so a jump lifts you onto it
   function walkable(x,z,feet){
-    if(getHeight(x,z) <= SEA_Y - 0.3) return false;      // wade a little, not deeper
+    const d = deckAt(x,z);
+    if(d){
+      if(feet < d.y - STEP - 0.05) return false;           // under the deck: you have to jump up onto it
+    } else if(getHeight(x,z) <= SEA_Y - 0.3) return false;  // wade a little, not deeper
+    for(const w of walls) if(x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) return false;
     for(const o of obstacles){
       if(o.top !== undefined && o.top <= feet + STEP) continue;
       const dx = x - o.x, dz = z - o.z, r = o.r + PLAYER_R;
