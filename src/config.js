@@ -13,3 +13,7 @@ export const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
 export const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 48000, GRASS_SCALE = 0.25;   // grass clumps; GRASS_SCALE sizes grass.glb
 export const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
 export const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
+
+// bridge: two lanes (one each way, concrete median) from a flat plaza on the west shore out over the sea.
+// the far end (X1) is closed: striped barrier, STOP sign per lane, ROAD CLOSED plate
+export const BRIDGE = { X0: -100, X1: -158, HALF_W: 4.5, DECK_Y: 3.0, PLAZA_X: -86, PLAZA_HX: 14, PLAZA_HZ: 14 };

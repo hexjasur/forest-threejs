@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEA_Y, ISLAND_R, SHORE_START, FLOOR, FLAT_H, CAMP, BEACH_ANGLE, BEACH_HALF, BEACH_D } from './config.js';
+import { SEA_Y, ISLAND_R, SHORE_START, FLOOR, FLAT_H, CAMP, BEACH_ANGLE, BEACH_HALF, BEACH_D, BRIDGE } from './config.js';
 import { fbm, smooth } from './noise.js';
 
 export const PATH_X = z => 18*Math.sin(z*0.025);   // winding path through the forest
@@ -10,6 +10,9 @@ export function getHeight(x,z){
   let h = THREE.MathUtils.lerp(FLAT_H, FLAT_H + hills, smooth(8, 40, d));
   const dc = Math.hypot(x-CAMP.x, z-CAMP.z);
   h = THREE.MathUtils.lerp(FLAT_H + 0.2, h, smooth(9, 16, dc));   // flat campsite
+  // flat plaza at the bridge foot: flat inside the rectangle, blended into the slope over 9 m
+  const qx = Math.max(Math.abs(x - BRIDGE.PLAZA_X) - BRIDGE.PLAZA_HX, 0), qz = Math.max(Math.abs(z) - BRIDGE.PLAZA_HZ, 0);
+  h = THREE.MathUtils.lerp(BRIDGE.DECK_Y, h, smooth(0, 9, Math.hypot(qx, qz)));
   h = THREE.MathUtils.lerp(h, FLOOR, smooth(SHORE_START, ISLAND_R, d));
   return h;
 }
@@ -24,3 +27,10 @@ export function beachMask(x,z){
   return Math.max(band, arc);
 }
 export const inBeach = (x,z) => beachMask(x,z) > 0.35;
+
+// the plaza and the bridge deck (plus a margin): no trees, rocks, logs or grass there
+export function inBridgeZone(x,z){
+  const plaza = Math.abs(x - BRIDGE.PLAZA_X) < BRIDGE.PLAZA_HX + 6 && Math.abs(z) < BRIDGE.PLAZA_HZ + 6;
+  const deck = x < BRIDGE.X0 + 6 && x > BRIDGE.X1 - 6 && Math.abs(z) < BRIDGE.HALF_W + 6;
+  return plaza || deck;
+}

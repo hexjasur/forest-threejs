@@ -16,6 +16,7 @@ An interactive 3D forest walk built with Three.js. Procedural terrain, a sea sho
 - Time of day: Morning, Noon, Evening, Night
 - Sky with clouds and sun glow
 - Campsite: two tents, campfire, two benches on a fallen log (1 man + 1 girl each)
+- Two-lane bridge (one lane each way, concrete median, lamps) from a flat plaza with parking rows on the west shore; the far end is closed with a striped barrier, STOP signs and a ROAD CLOSED plate (`src/bridge.js`)
 - A sculpture on a two-tone pedestal beside the camp (`public/models/sculpture-v2.glb`, meshopt-compressed)
 - Physics: ledges up to 0.5 m are walked onto, taller ones need a jump (about 1.3 m reach)
 - Pause menu (Esc or Menu button): freezes time, weather, sound and movement; Quit asks for confirmation
@@ -61,6 +62,7 @@ To mount into an existing page, add a container with the id `forest`:
 | `environment.js` | terrain with the path, sea, wind shader, collision obstacles |
 | `vegetation.js` | trees (ez-tree), rocks and logs, grass and flowers, shore foam |
 | `camp.js` | fire, tents, benches |
+| `bridge.js` | plaza, two-lane bridge and its closed end |
 | `sculpture.js` | the sculpture on its pedestal (meshopt GLB) |
 | `people.js` + `characters.js` | seated rigged characters (Quaternius, CC0) |
 | `creatures.js` | birds, butterflies, fireflies |

@@ -1,7 +1,7 @@
 import * as CFG from './config.js';
 const { FLOWER_COUNT, FOAM_COUNT, GRASS_COUNT, GRASS_SCALE, LOG_COUNT, ROCK_COUNT, SEA_Y, SHORE_START } = CFG;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PATH_X, getHeight, inBeach } from './terrain.js';
+import { PATH_X, getHeight, inBeach, inBridgeZone } from './terrain.js';
 import * as THREE from 'three';
 import { Tree } from '@dgreenheck/ez-tree';
 import { Y } from './geom.js';
@@ -49,7 +49,7 @@ export async function buildVegetation(world){
     const a = rand()*Math.PI*2, d = 8 + Math.sqrt(rand())*(SHORE_START - 12);
     const x = Math.cos(a)*d, z = Math.sin(a)*d;
     const y = getHeight(x,z);
-    if(y < SEA_Y + 1.5 || inBeach(x,z)) continue;
+    if(y < SEA_Y + 1.5 || (inBeach(x,z) || inBridgeZone(x,z))) continue;
     if(nearCamp(x,z,13)) continue;
     if(Math.abs(x - PATH_X(z)) < 3) continue;
     const k = pickKind();
@@ -107,7 +107,7 @@ export async function buildVegetation(world){
     while(placed < ROCK_COUNT){
       const a = rand()*Math.PI*2, d = 6 + Math.sqrt(rand())*(SHORE_START-8);
       const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-      if(y < SEA_Y + 0.5 || inBeach(x,z) || nearCamp(x,z,11) || Math.abs(x-PATH_X(z)) < 3) continue;
+      if(y < SEA_Y + 0.5 || (inBeach(x,z) || inBridgeZone(x,z)) || nearCamp(x,z,11) || Math.abs(x-PATH_X(z)) < 3) continue;
       const s = 0.5 + rand()*1.3;
       pos.set(x, y + s*0.15, z);
       q.setFromAxisAngle(Y, rand()*Math.PI*2);
@@ -130,7 +130,7 @@ export async function buildVegetation(world){
     while(placed < LOG_COUNT){
       const a = rand()*Math.PI*2, d = 10 + Math.sqrt(rand())*(SHORE_START-14);
       const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-      if(y < SEA_Y + 1 || inBeach(x,z) || nearCamp(x,z,12) || Math.abs(x-PATH_X(z)) < 3) continue;
+      if(y < SEA_Y + 1 || (inBeach(x,z) || inBridgeZone(x,z)) || nearCamp(x,z,12) || Math.abs(x-PATH_X(z)) < 3) continue;
       const ang = rand()*Math.PI*2;
       pos.set(x, y + 0.24, z);
       q.setFromAxisAngle(Y, ang);
@@ -198,7 +198,7 @@ export async function buildVegetation(world){
       tries++;
       const a = rand()*Math.PI*2, d = 2 + Math.sqrt(rand())*(SHORE_START);
       const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-      if(y < SEA_Y + 0.6 || inBeach(x,z)) continue;
+      if(y < SEA_Y + 0.6 || (inBeach(x,z) || inBridgeZone(x,z))) continue;
       pos.set(x, y, z);
       q.setFromAxisAngle(Y, rand()*Math.PI*2);
       const s = 0.7 + rand()*0.9;
@@ -227,7 +227,7 @@ export async function buildVegetation(world){
       tries++;
       const a = rand()*Math.PI*2, d = 4 + Math.sqrt(rand())*(SHORE_START-6);
       const x = Math.cos(a)*d, z = Math.sin(a)*d, y = getHeight(x,z);
-      if(y < SEA_Y + 0.8 || inBeach(x,z)) continue;
+      if(y < SEA_Y + 0.8 || (inBeach(x,z) || inBridgeZone(x,z))) continue;
       const f = 0.8 + rand()*0.4;
       pos.set(x, y, z);
       q.setFromAxisAngle(Y, rand()*Math.PI*2);

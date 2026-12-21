@@ -1,4 +1,4 @@
-import { SEA_Y, ISLAND_R, CAMP, TENT } from './config.js';
+import { SEA_Y, ISLAND_R, CAMP, TENT, BRIDGE } from './config.js';
 
 // Mini map (heading-up, bottom-left), big map (M key) and the route to a clicked point.
 // ctx: { getHeight, beachMask, vnoise, forestTrees, TENT2, people, player, getYaw, getEntered, lockPointer }
@@ -30,6 +30,14 @@ export function createMap(ctx){
     wctx.putImageData(img, 0, 0);
     wctx.fillStyle = '#1f3d18';
     for(const t of forestTrees) wctx.fillRect(t.x + WH - 0.5, t.z + WH - 0.5, 1.6, 1.6);
+    // bridge deck, plaza and the closed end (red)
+    const px = x => x + WH - 0.5, pz = z => z + WH - 0.5;
+    wctx.fillStyle = '#5a5f62';
+    wctx.fillRect(px(BRIDGE.PLAZA_X - BRIDGE.PLAZA_HX), pz(-BRIDGE.PLAZA_HZ), BRIDGE.PLAZA_HX*2, BRIDGE.PLAZA_HZ*2);
+    wctx.fillStyle = '#6f7578';
+    wctx.fillRect(px(BRIDGE.X1), pz(-BRIDGE.HALF_W), BRIDGE.X0 - BRIDGE.X1, BRIDGE.HALF_W*2);
+    wctx.fillStyle = '#c8282a';
+    wctx.fillRect(px(BRIDGE.X1), pz(-BRIDGE.HALF_W), 2, BRIDGE.HALF_W*2);
   }
 
   const navEl = document.getElementById('rf-nav');

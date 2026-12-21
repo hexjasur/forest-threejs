@@ -8,6 +8,7 @@ import { A, startAudio, setAudioEnv, updateRainGain } from './audio.js';
 import { buildSky } from './sky.js';
 import { buildTextures } from './textures.js';
 import { buildEnvironment } from './environment.js';
+import { buildBridge } from './bridge.js';
 import { buildVegetation } from './vegetation.js';
 import { buildCamp } from './camp.js';
 import { buildSculpture } from './sculpture.js';
@@ -69,6 +70,7 @@ scene.add(campLight);
   Object.assign(world, await buildSky(world));
   Object.assign(world, await buildTextures(world));
   Object.assign(world, await buildEnvironment(world));
+  Object.assign(world, await buildBridge(world));
   Object.assign(world, await buildVegetation(world));
   Object.assign(world, await buildCamp(world));
   Object.assign(world, await buildSculpture(world));
@@ -268,7 +270,7 @@ toggleMenu(false);
 }
 
 // ================= loading screen + entry (the scene is built step by step, so the bar moves) =================
-const STEP_TOTAL = 23;
+const STEP_TOTAL = 24;
 const loadEl = document.getElementById('rf-load');
 const barEl = document.getElementById('rf-bar-fill');
 const stepEl = document.getElementById('rf-step');
