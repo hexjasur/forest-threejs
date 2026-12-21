@@ -104,6 +104,7 @@ export async function buildBridge(world){
   }
   // one parked car (user-supplied Mercedes-Benz GLS 580, models/cars): scaled to a real 5.2 m length,
   // long axis along the stall lines, centred in the stall between lines 3 and 4 of the north row
+  const carWalls = [];
   try {
     const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/cars/mercedes_gls_580.glb');
     const car = gltf.scene;
@@ -117,7 +118,9 @@ export async function buildBridge(world){
     car.position.set(stallX - c.x, DECK_Y + 0.04 - b.min.y, stallZ - c.z);
     car.traverse(o => { if(o.isMesh){ o.castShadow = o.receiveShadow = true; } });
     group.add(car);
-    obstacles.push({ x: stallX, z: stallZ, r: 2.4 });    // the player cannot walk through the car
+    // a box that follows the real body: you can stand right against the doors, not inside the car
+    const half = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    carWalls.push({ x0: stallX - half.x - 0.4, x1: stallX + half.x + 0.4, z0: stallZ - half.z - 0.4, z1: stallZ + half.z + 0.4 });
   } catch(err) { console.warn('car not loaded', err); }
 
   for(const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
@@ -183,6 +186,7 @@ export async function buildBridge(world){
     ],
     walls: [
       { x0: X1 - 1, x1: X1 + 1.6, z0: -HALF_W, z1: HALF_W },   // closed end
+      ...carWalls,
     ],
   };
 }
