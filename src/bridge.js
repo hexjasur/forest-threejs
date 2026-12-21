@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BRIDGE } from './config.js';
 import { getHeight } from './terrain.js';
 import { hash } from './noise.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // bridge + plaza: built from main.js after the terrain (the terrain itself is flattened in terrain.js).
 // hash() is used for textures on purpose: it does not touch the seeded rand() stream the forest relies on.
@@ -99,8 +100,26 @@ export async function buildBridge(world){
   plaza.receiveShadow = true;
   group.add(plaza);
   for(const z of [-13, 13]){                       // two rows of stalls, lines only
-    for(let i = 0; i < 9; i++) box(0.12, 0.01, 5, M.white, PLAZA_X - 12.8 + i * 3.2, DECK_Y + 0.04, z);
+    for(let i = 0; i < 9; i++) box(0.12, 0.01, 5.6, M.white, PLAZA_X - 12.8 + i * 3.2, DECK_Y + 0.04, z);
   }
+  // one parked car (user-supplied Mercedes-Benz GLS 580, models/cars): scaled to a real 5.2 m length,
+  // long axis along the stall lines, centred in the stall between lines 3 and 4 of the north row
+  try {
+    const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/cars/mercedes_gls_580.glb');
+    const car = gltf.scene;
+    const raw = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
+    if(raw.x > raw.z) car.rotation.y = Math.PI / 2;
+    const span = Math.max(raw.x, raw.z);
+    car.scale.setScalar(5.2 / span);
+    car.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(car), c = b.getCenter(new THREE.Vector3());
+    const stallX = PLAZA_X - 12.8 + 3.5 * 3.2, stallZ = -13;
+    car.position.set(stallX - c.x, DECK_Y + 0.04 - b.min.y, stallZ - c.z);
+    car.traverse(o => { if(o.isMesh){ o.castShadow = o.receiveShadow = true; } });
+    group.add(car);
+    obstacles.push({ x: stallX, z: stallZ, r: 2.4 });    // the player cannot walk through the car
+  } catch(err) { console.warn('car not loaded', err); }
+
   for(const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
     lamp(PLAZA_X + sx * (PLAZA_HX - 1.5), sz * (PLAZA_HZ - 1.5));
   }
