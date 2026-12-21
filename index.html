@@ -220,6 +220,7 @@
   .rf-chip{ border-radius:0 !important; }
   .rf-chip.rf-on{ border-radius:0 !important; box-shadow:none; }
   .rf-toggle{ border-radius:0 !important; }
+  .rf-root:has(.rf-start:not(.rf-hidden)) .rf-toggle, .rf-root:has(.rf-menu.rf-open) .rf-toggle{ display:none; }
   .rf-nav{ border-radius:0 !important; border:1px solid var(--rf-bracket) !important; }
   .rf-menu select, .rf-menu input[type=range]{ border-radius:0; }
   .rf-menu input[type=range]::-webkit-slider-thumb{ border-radius:0 !important; }
@@ -283,7 +284,7 @@
     </div>
   </div>
 
-  <button class="rf-btn rf-toggle" id="rf-toggle" aria-expanded="false">Menu</button>
+  <button class="rf-btn rf-toggle" id="rf-toggle" aria-expanded="false">ESC</button>
   <div class="rf-nav" id="rf-nav" role="button" aria-label="Map (M)" title="Map (M)">
     <canvas id="rf-nav-c" width="600" height="475"></canvas>
     <svg class="rf-nav-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 17 L4 21 Z" fill="#fff" stroke="#1b2b22" stroke-width="1.5" stroke-linejoin="round"/></svg>
@@ -319,6 +320,7 @@
       <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
       <button class="rf-btn" id="rf-map">Map (M)</button>
       <button class="rf-btn" id="rf-fs">Fullscreen</button>
+      <button class="rf-btn" id="rf-home">Main menu</button>
       <button class="rf-btn rf-danger" id="rf-quit" aria-haspopup="dialog">Quit</button>
     </div>
 

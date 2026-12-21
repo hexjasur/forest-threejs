@@ -14,6 +14,10 @@ export function getHeight(x,z){
   const qx = Math.max(Math.abs(x - BRIDGE.PLAZA_X) - BRIDGE.PLAZA_HX, 0), qz = Math.max(Math.abs(z) - BRIDGE.PLAZA_HZ, 0);
   h = THREE.MathUtils.lerp(BRIDGE.DECK_Y, h, smooth(0, 9, Math.hypot(qx, qz)));
   h = THREE.MathUtils.lerp(h, FLOOR, smooth(SHORE_START, ISLAND_R, d));
+  // under the bridge's land end the ground stays below the deck, so no ground pokes through it
+  const beneath = smooth(BRIDGE.X0, BRIDGE.X0 - 1, x) * (1 - smooth(BRIDGE.X0 - 16, BRIDGE.X0 - 18, x))
+                * (1 - smooth(BRIDGE.HALF_W + 0.5, BRIDGE.HALF_W + 2, Math.abs(z)));
+  h = THREE.MathUtils.lerp(h, Math.min(h, BRIDGE.DECK_Y - 0.8), beneath);
   return h;
 }
 

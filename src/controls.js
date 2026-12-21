@@ -87,11 +87,18 @@ export async function buildControls(world){
     world.paused = open && world.entered;
     root.classList.toggle('rf-paused', world.paused);
     toggleBtn.setAttribute('aria-expanded', String(open));
-    toggleBtn.textContent = open ? 'Close' : 'Menu';
+    toggleBtn.textContent = 'ESC';
   }
   toggleBtn.addEventListener('click', () => toggleMenu());
   document.getElementById('rf-resume').addEventListener('click', () => { toggleMenu(false); lockPointer(); });
   document.getElementById('rf-map').addEventListener('click', () => { toggleMenu(false); world.map.toggle(true); });
+  // main menu: back to the start screen (the scene is kept; Start resumes where you were)
+  document.getElementById('rf-home').addEventListener('click', () => {
+    world.entered = false;
+    toggleMenu(false);
+    if(document.pointerLockElement) document.exitPointerLock();
+    startEl.classList.remove('rf-hidden');
+  });
 
   // quit: confirm first; Yes tries to close the tab (browsers only allow this for tabs opened by a script)
   function openConfirm(){ confirmNote.hidden = true; confirmEl.hidden = false; document.getElementById('rf-quit-no').focus(); }

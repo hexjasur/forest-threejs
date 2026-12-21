@@ -124,15 +124,15 @@ export async function buildBridge(world){
 
   // ---------- piers: columns and caps down to the seabed; land piers also block the player ----------
   for(let x = X0 - 3; x > X1 + 1; x -= 9){
-    const top = DECK_Y - 0.5;
+    const top = DECK_Y - 0.4;                       // columns run up into the slab
     for(const s of [-1, 1]){
       const z = s * 2.6;
       const ground = getHeight(x, z);
-      const bottom = Math.min(ground, top - 1) - 0.2;
-      add(new THREE.BoxGeometry(1.1, top - 1.0 - bottom, 1.1), M.pier, x, (top - 1.0 + bottom) / 2, z);
+      const bottom = Math.min(ground, DECK_Y - 2) - 0.3;
+      add(new THREE.BoxGeometry(1.1, top - bottom, 1.1), M.pier, x, (top + bottom) / 2, z);
       if(ground > -1.5) obstacles.push({ x, z, r: 0.75 });
     }
-    box(1.6, 0.5, HALF_W * 2 - 0.5, M.pier, x, DECK_Y - 0.75, 0);
+    box(1.6, 0.4, HALF_W * 2 - 0.5, M.pier, x, DECK_Y - 0.6, 0);   // cap under the slab
   }
 
   // ---------- closed end: striped barrier across the whole deck, ROAD CLOSED plate, STOP signs per lane ----------
@@ -158,10 +158,12 @@ export async function buildBridge(world){
 
   // what the player can stand on (over water too) and what stops them
   return {
-    decks: [{ x0: X1, x1: X0, z0: -(HALF_W - 0.4), z1: HALF_W - 0.4, y: DECK_Y }],
+    decks: [
+      { x0: X1 + 1.2, x1: X0, z0: -0.3, z1: 0.3, y: DECK_Y + 0.8 },   // median: a ledge you can jump onto
+      { x0: X1, x1: X0, z0: -(HALF_W - 0.4), z1: HALF_W - 0.4, y: DECK_Y },
+    ],
     walls: [
       { x0: X1 - 1, x1: X1 + 1.6, z0: -HALF_W, z1: HALF_W },   // closed end
-      { x0: X1, x1: X0, z0: -0.75, z1: 0.75 },                 // median
     ],
   };
 }
