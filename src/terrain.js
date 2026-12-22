@@ -38,3 +38,17 @@ export function inBridgeZone(x,z){
   const deck = x < BRIDGE.X0 + 6 && x > BRIDGE.X1 - 6 && Math.abs(z) < BRIDGE.HALF_W + 6;
   return plaza || deck;
 }
+
+// height of the rendered ground: the terrain mesh is a grid of flat triangles, so between
+// vertices it differs from getHeight(). Same split as THREE.PlaneGeometry.
+export const TERRAIN_SIZE = 420, TERRAIN_SEG = 260;
+export function groundHeight(x,z){
+  const s = TERRAIN_SIZE / TERRAIN_SEG, half = TERRAIN_SIZE / 2;
+  const ix = Math.floor((x + half) / s), iz = Math.floor((z + half) / s);
+  const x0 = ix*s - half, z0 = iz*s - half;
+  const u = (x - x0) / s, v = (z - z0) / s;
+  const b = getHeight(x0, z0 + s), d = getHeight(x0 + s, z0);
+  if(u + v <= 1){ const a = getHeight(x0, z0); return a + (d - a)*u + (b - a)*v; }
+  const c = getHeight(x0 + s, z0 + s);
+  return c + (b - c)*(1 - u) + (d - c)*(1 - v);
+}

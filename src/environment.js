@@ -1,6 +1,6 @@
 import * as CFG from './config.js';
 const { CAMP, SEA_Y } = CFG;
-import { PATH_X, beachMask, getHeight } from './terrain.js';
+import { PATH_X, TERRAIN_SEG, TERRAIN_SIZE, beachMask, getHeight } from './terrain.js';
 import * as THREE from 'three';
 import { fbm, smooth, vnoise } from './noise.js';
 
@@ -9,7 +9,7 @@ export async function buildEnvironment(world){
   const { groundTex, report, scene, waterTex } = world;
   await report('Terrain');
   // ================= terrain (with path) =================
-  const terrainGeo = new THREE.PlaneGeometry(420, 420, 260, 260);
+  const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_SEG);
   terrainGeo.rotateX(-Math.PI/2);
   {
     const pos = terrainGeo.attributes.position;

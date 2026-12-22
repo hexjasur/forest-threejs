@@ -16,6 +16,7 @@ import { buildCreatures } from './creatures.js';
 import { buildWeather } from './weather.js';
 import { buildControls } from './controls.js';
 import { buildPlayer } from './player.js';
+import { buildWalker } from './walker.js';
 const { CAMP, FIREFLY_COUNT, SNOW_COUNT, RAIN, RX, LEN } = CFG;
 
 // ================= mount =================
@@ -83,6 +84,7 @@ setAudioEnv({ rain: () => world.rainLevel, weather: () => world.weatherKey, wind
 
   Object.assign(world, await buildControls(world));
   Object.assign(world, await buildPlayer(world));
+  Object.assign(world, await buildWalker(world));
   const { EMBERS, TENT2, birds, butterflies, clock, cur, emberData, emberGeo, emberPos, fireflyBase, fireflyGeo, fireflyMat, fireflyPos, flames, forestTrees, fwd, glow, kindBases, lockPointer, people, player, rain, rainGeo, rainPos, rs, rx, ry, rz, seaBase, seaGeo, shaftU, shafts, sky, skyU, snowGeo, snowMat, snowPos, startEl, tgt, toggleMenu, updatePlayer, updateSplashes, waterTex, windAmt, windUniform } = world;
 await report('Minimap');
 // mini map + big map live in map.js
@@ -114,6 +116,7 @@ function animate(){
 
   updateRainGain();
   if(!map.isOpen()) updatePlayer(dt);
+  world.updateWalker(dt, player);
   camera.position.set(player.x, player.feet + player.eye, player.z);
   camera.rotation.set(world.pitch, world.yaw, 0);
 
@@ -270,7 +273,7 @@ toggleMenu(false);
 }
 
 // ================= loading screen + entry (the scene is built step by step, so the bar moves) =================
-const STEP_TOTAL = 24;
+const STEP_TOTAL = 25;
 const loadEl = document.getElementById('rf-load');
 const barEl = document.getElementById('rf-bar-fill');
 const stepEl = document.getElementById('rf-step');
