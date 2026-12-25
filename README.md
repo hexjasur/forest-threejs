@@ -4,7 +4,7 @@ A small third-person forest game built with Three.js. You play a hooded ranger o
 
 ![Title screen](docs/screenshots/start.png)
 ![The camp](docs/screenshots/scene.png)
-![Running on the path](docs/screenshots/camp.png)
+![Running past the camp](docs/screenshots/camp.png)
 ![Pause menu](docs/screenshots/menu.png)
 
 ## Features
@@ -89,3 +89,14 @@ To mount into an existing page, add a container with the id `forest`:
 - [Vite](https://vitejs.dev/)
 - Grass, flower and rock models and ground textures: [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT, licence in `public/models/nature`)
 - Seated characters: Quaternius (CC0)
+
+## License
+
+The source code is under the [MIT License](LICENSE).
+
+Models and textures keep their own terms and are not covered by it:
+
+- `public/models/nature`, `public/models/grass.glb`, `public/textures`: ez-tree, MIT
+- `public/models/bushes`: flo-bit low poly asset packs, CC0
+- Seated characters in `public/models/people`: Quaternius, CC0
+- `public/models/people/ranger.glb` and `public/models/sculpture*.glb`: no reuse licence is given here
