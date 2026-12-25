@@ -136,6 +136,7 @@ export const sfx = {
     else if(s === 'water') sfx.splash(0.12 + 0.2*v);
     else { burst({ f: r(700, 1100), f2: 500, q: 0.7, v: 0.080*v, d: 0.08 }); burst({ type: 'lowpass', f: 180, v: 0.12*v, d: 0.06 }); }
   },
+  rustle(k, dist){ const v = (0.035 + 0.075*k)/(1 + dist*0.15); burst({ f: r(2600, 4200), f2: 1700, q: 0.5, v, a: 0.03, d: 0.13 + 0.08*k }); burst({ type: 'highpass', f: r(4500, 6000), v: v*0.45, a: 0.02, d: 0.09, at: 0.05 }); },
   jump(){ burst({ f: 900, f2: 1800, q: 0.5, v: 0.03, a: 0.03, d: 0.12 }); },
   land(s, f){ sfx.step(s, 1.3); burst({ type: 'lowpass', f: 160, v: 0.16 + 0.3*f, d: 0.14 }); },
   splash(k){ burst({ f: 1400, f2: 500, q: 0.4, v: 0.05 + 0.22*k, a: 0.015, d: 0.18 + 0.4*k }); burst({ type: 'highpass', f: 3500, v: 0.02 + 0.06*k, a: 0.04, d: 0.25*k + 0.1, at: 0.05 }); },

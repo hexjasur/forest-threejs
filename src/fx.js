@@ -34,6 +34,8 @@ export async function buildFx(world){
   let rh = 0;
   const fx = {
     puff(x, y, z, s, n){ const c = TINT[s] || TINT.dirt; for(let i = 0; i < n; i++) emit(x + rnd(0.15), y + 0.05, z + rnd(0.15), rnd(0.9), 0.3 + Math.random()*0.8, rnd(0.9), { c, a: 0.34, size: 0.10 + Math.random()*0.10, grow: 0.35, life: 0.5 + Math.random()*0.4, drag: 3, g: 0.4 }); },
+    // leaves shaken off a bush
+    shed(x, y, z, c, n){ for(let i = 0; i < n; i++) emit(x + rnd(0.45), y + rnd(0.4), z + rnd(0.45), rnd(0.9), 0.3 + Math.random()*0.7, rnd(0.9), { c, a: 0.95, size: 0.035 + Math.random()*0.03, life: 0.9 + Math.random()*0.7, g: 1.8, drag: 1.6 }); },
     splash(x, y, z, k){
       const n = 6 + k*22; for(let i = 0; i < n; i++){ const a = Math.random()*6.28, r = 0.5 + Math.random()*1.6*k; emit(x + Math.cos(a)*0.2, y + 0.05, z + Math.sin(a)*0.2, Math.cos(a)*r, 1.2 + Math.random()*3.2*k, Math.sin(a)*r, { c: TINT.water, a: 0.75, size: 0.03 + Math.random()*0.05, life: 0.5 + Math.random()*0.5, g: 9, drag: 0.4 }); }
       fx.ring(x, z, 0.7 + k);

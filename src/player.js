@@ -66,7 +66,7 @@ export async function buildPlayer(world){
     player.stamina = clamp(player.stamina + (sprint ? -0.115 : amount > 0.1 ? 0.13 : 0.26)*dt, 0, 1);
     if(player.stamina <= 0) player.tired = true; else if(player.stamina > 0.3) player.tired = false;
     const wade = swim ? 1 : clamp(1 - (sea - feet)*0.5, 0.45, 1);
-    const top = (swim ? (sprint ? SWIM_FAST : SWIM) : player.crouching ? SNEAK : sprint ? SPRINT : WALK) * wade * (player.carrying?.mass > 10 ? 0.8 : 1);
+    const top = (swim ? (sprint ? SWIM_FAST : SWIM) : player.crouching ? SNEAK : sprint ? SPRINT : WALK) * wade * (1 - 0.3*(player.brush || 0)) * (player.carrying?.mass > 10 ? 0.8 : 1);
     const sy = Math.sin(world.yaw), cy = Math.cos(world.yaw);
     want.set(mx*cy + mz*sy, 0, -mx*sy + mz*cy);
     if(want.lengthSq() > 1) want.normalize();
