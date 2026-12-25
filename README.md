@@ -1,6 +1,6 @@
 # Forest (Three.js)
 
-A small third-person forest game built with Three.js. You play Lisa, a hiker on a wooded island: walk through a dense meadow, sit by the campfire, kick the ball, stack crates, swim, and look for twelve mushrooms.
+A small third-person forest game built with Three.js. You play a hooded ranger on a wooded island: walk through a dense meadow, sit by the campfire, kick the ball, stack crates, swim, and look for twelve mushrooms.
 
 ![Title screen](docs/screenshots/start.png)
 ![The camp](docs/screenshots/scene.png)
@@ -12,16 +12,16 @@ A small third-person forest game built with Three.js. You play Lisa, a hiker on 
 - **Player**: walk, run (stamina), jump, sneak, swim, sit on the logs, first and third person, a camera that stops at trees and tents. Animation is computed per frame (`src/avatar.js`), without clips
 - **Meadow** in the style of the ez-tree demo: about 225,000 textured tufts that follow the ground, sway in gusts and bend away from the player and moving objects. The same noise places the grass and the dirt in the ground texture
 - **Trees**: 230 [ez-tree](https://github.com/dgreenheck/ez-tree) trees with three levels of detail and light through the leaves
-- **Bushes**: 190 bushes grown with [three-buta](https://github.com/hexjasur/three-buta) (green, flowering, berry, autumn, dark), drawn with its `BushField` in three levels of detail; they part and spring back when Lisa or a ball goes through
+- **Bushes**: 190 bushes grown with [three-buta](https://github.com/hexjasur/three-buta) (green, flowering, berry, autumn, dark), drawn with its `BushField` in three levels of detail; they part and spring back when the player or a ball goes through
 - **Physics** (Rapier): kick and throw the ball, stack crates, roll barrels into the sea, where they float
 - **Water** with waves, depth colour, foam and sky reflection
 - **Weather**: clear, cloudy, rain, storm, fog, snow. Rain darkens the ground, snow settles on it
 - **Time**: any hour on a slider, or a day and night cycle
 - **Camp** with a fire you can light or put out, and people who look at you when you come close
-- Bridge, plaza and a parked car on the west shore
+- Bridge and an empty plaza on the west shore
 - Compass, mini map, big map with a destination, mushroom counter
 - Quality presets (Low to Ultra), dynamic resolution, field of view, sensitivity, volume. Settings are saved in the browser
-- Sound made with Web Audio: steps by surface, impacts, splashes, rain, thunder, waves, wind, fire, birds
+- Sound made with Web Audio: steps by surface, impacts, splashes, rain, thunder, waves, gusts of wind with rustling leaves, fire, birds
 - Desktop and touch
 
 ## Run
@@ -57,10 +57,10 @@ To mount into an existing page, add a container with the id `forest`:
 | `grass.js`, `trees.js`, `bushes.js`, `scatter.js` | meadow and flowers, trees, bushes, rocks, logs and mushrooms |
 | `sky.js`, `water.js`, `weather.js`, `fx.js` | sky, sea, weather and time, particles |
 | `physics.js`, `props.js` | Rapier world, balls, crates, barrels, firewood |
-| `avatar.js`, `player.js` | Lisa's body and animation, movement and camera |
-| `camp.js`, `people.js`, `characters.js`, `creatures.js`, `bridge.js` | camp, seated people, birds and insects, bridge and car |
+| `avatar.js`, `player.js` | the ranger's body and animation, movement and camera |
+| `camp.js`, `people.js`, `characters.js`, `creatures.js`, `bridge.js` | camp, seated people, birds and insects, bridge |
 | `controls.js`, `ui.js`, `map.js`, `styles.css` | input, menus and HUD, maps |
-| `audio.js` | Web Audio (no files) |
+| `audio.js`, `wind.js` | Web Audio (no files) |
 | `sculpture.js` | a sculpture, currently not placed |
 
 ## Controls

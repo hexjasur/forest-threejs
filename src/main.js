@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CAMP, SEA_Y } from './config.js';
+import { CAMP, SEA_Y, SHORE_START } from './config.js';
 import { vnoise } from './noise.js';
 import { beachMask, getHeight, groundHeight, groundNormal } from './terrain.js';
 import { U } from './shared.js';
 import { createQuality, settings } from './quality.js';
-import { A, setAudioEnv, sfx, startAudio, updateRainGain } from './audio.js';
+import { A, setAudioEnv, sfx, startAudio, updateAir, updateRainGain } from './audio.js';
 import { createMap } from './map.js';
 import { createInput } from './controls.js';
 import { createUI } from './ui.js';
@@ -73,7 +73,7 @@ async function boot(report){
   world.ui = createUI(world);
   Object.assign(world, await buildPlayer(world));
   const { avatar, clock24, cur, fx, input, phys, player, sky, skyU, ui, waterU } = world;
-  setAudioEnv({ rain: () => world.rainLevel, weather: () => world.weatherKey, wind: () => cur.wind, day: () => cur.day });
+  setAudioEnv({ rain: () => world.rainLevel, weather: () => world.weatherKey, wind: () => cur.wind, shore: () => THREE.MathUtils.smoothstep(Math.hypot(player.x, player.z), SHORE_START - 10, SHORE_START + 24), day: () => cur.day });
   await report('Map');
   const map = world.map = createMap({ getHeight, beachMask, vnoise, forestTrees: world.forestTrees, TENT2: world.TENT2, people: world.people, player,
     getYaw: () => world.yaw, getEntered: () => world.entered, lockPointer: () => input.lock(), getMushrooms: () => world.mushrooms });
@@ -134,7 +134,7 @@ async function boot(report){
       world.updateWeather(dt, height);
       phys.step(dt, world.playerStep);
       world.playerFrame(dt, t);
-      updateRainGain();
+      updateRainGain(); updateAir(t);
     }
     if(!world.entered || fly < 1){                 // title view, and the flight from it to the player
       titleCamera(world.titleT = (world.titleT || 0) + (dt || 0));

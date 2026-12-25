@@ -1,67 +1,41 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadModel } from './load.js';
-import { mergeStatic } from './geom.js';
 
-// Lisa: the player's body. The rig is 17 plain bones whose rest rotations are zero, so the motion is made
+// The ranger: the player's body. The rig is 17 plain bones whose rest rotations are zero, so the motion is made
 // here instead of from clips: each frame a pose (joint angles) is computed for every state and blended.
-// The mesh has no arm weights (the hands are modelled at the shoulders), so she holds the straps of a backpack.
+// Arm channels per side: sw = upper arm forward, ab = out to the side, el = elbow bend, in = forearm inward.
 const HEIGHT = 1.68;
 const K = ['y','pitch','roll','yaw','spineP','spineY','spineR','headP','headY','headR',
-  'thL','thR','knL','knR','ftL','ftR','spread'];
+  'thL','thR','knL','knR','ftL','ftR','spread','swL','swR','abL','abR','elL','elR','inL','inR'];
 const I = Object.fromEntries(K.map((k, i) => [k, i]));
 const pose = o => { const p = new Float32Array(K.length); for(const k in o) p[I[k]] = o[k]; return p; };
-const X = new THREE.Vector3(1,0,0), Yv = new THREE.Vector3(0,1,0), Z = new THREE.Vector3(0,0,1);
 const { sin, cos, max, min, abs, PI } = Math, damp = THREE.MathUtils.damp, clamp = THREE.MathUtils.clamp, sst = THREE.MathUtils.smoothstep;
 
-const FALL = pose({ y:-0.05, spineP:0.12, headP:0.12, thL:0.62, thR:-0.10, knL:1.15, knR:0.62, ftL:0.5, ftR:0.6, spread:0.10});
-const JUMP = pose({ spineP:0.05, headP:-0.10, thL:1.02, thR:-0.28, knL:1.35, knR:0.45, ftL:0.5, ftR:0.8, spread:0.06});
-const SIT  = pose({ pitch:-0.05, spineP:0.14, headP:-0.02, thL:1.45, thR:1.45, knL:1.42, knR:1.42, spread:0.05});
-const CROUCH = pose({ pitch:0.34, spineP:0.32, headP:-0.50, thL:1.62, thR:0.92, knL:1.95, knR:1.90, ftL:0, ftR:0.45, spread:0.10});
-
-// a hiker's pack in model units, relative to the chest bone; the straps run under her hands
-function backpack(){
-  const canvas = new THREE.MeshLambertMaterial({ color: 0x5d6b3a }), flap = new THREE.MeshLambertMaterial({ color: 0x475230 });
-  const leather = new THREE.MeshLambertMaterial({ color: 0x7a4a28 }), wool = new THREE.MeshLambertMaterial({ color: 0xb4552f }), brass = new THREE.MeshLambertMaterial({ color: 0xd9b45f });
-  const g = new THREE.Group();
-  const box = (w, h, d, m, x, y, z, r = 0.05) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), m); o.position.set(x, y, z); g.add(o); return o; };
-  box(0.46, 0.60, 0.23, canvas, 0, -0.10, -0.31, 0.08);
-  box(0.48, 0.20, 0.27, flap, 0, 0.15, -0.31, 0.07);
-  box(0.34, 0.26, 0.10, canvas, 0, -0.22, -0.45, 0.045);
-  box(0.35, 0.09, 0.11, flap, 0, -0.11, -0.455, 0.035);
-  for(const s of [-1, 1]){
-    box(0.10, 0.28, 0.15, canvas, s*0.26, -0.20, -0.31, 0.04);
-    box(0.035, 0.30, 0.02, leather, s*0.12, 0.05, -0.455, 0.008);
-    box(0.05, 0.04, 0.025, brass, s*0.12, -0.02, -0.462, 0.008);
-    const path = new THREE.CatmullRomCurve3([[0.13,0.17,-0.22],[0.165,0.255,-0.10],[0.185,0.25,0.03],[0.195,0.15,0.155],[0.205,0.03,0.215],[0.225,-0.12,0.19],[0.245,-0.24,0.06],[0.225,-0.32,-0.10],[0.17,-0.34,-0.24]].map(p => new THREE.Vector3(p[0]*s, p[1], p[2])));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, 0.024, 7), leather));
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.014, 6, 18), leather); band.rotation.y = Math.PI/2; band.position.set(s*0.15, 0.335, -0.31); g.add(band);
-  }
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.56, 16), wool); roll.rotation.z = Math.PI/2; roll.position.set(0, 0.335, -0.31); g.add(roll);
-  const out = mergeStatic(g) || g;
-  out.traverse(o => { if(o.isMesh){ o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
-  return out;
-}
+const FALL = pose({ y:-0.05, spineP:0.12, headP:0.12, thL:0.62, thR:-0.10, knL:1.15, knR:0.62, ftL:0.5, ftR:0.6, spread:0.10, swL:0.35, swR:0.10, abL:0.95, abR:1.05, elL:0.55, elR:0.60});
+const JUMP = pose({ spineP:0.05, headP:-0.10, thL:1.02, thR:-0.28, knL:1.35, knR:0.45, ftL:0.5, ftR:0.8, spread:0.06, swL:-0.55, swR:0.95, abL:0.35, abR:0.30, elL:0.90, elR:1.10});
+const SIT  = pose({ pitch:-0.05, spineP:0.14, headP:-0.02, thL:1.45, thR:1.45, knL:1.42, knR:1.42, spread:0.05, swL:0.24, swR:0.24, abL:0.14, abR:0.14, elL:0.50, elR:0.50, inL:0.08, inR:0.08});
+const CROUCH = pose({ pitch:0.34, spineP:0.32, headP:-0.50, thL:1.62, thR:0.92, knL:1.95, knR:1.90, ftL:0, ftR:0.45, spread:0.10, swL:0.95, swR:0.55, abL:0.22, abR:0.28, elL:1.05, elR:0.95, inL:0.22, inR:0.12});
+const HOLD = { sw: 0.62, ab: 0.20, el: 0.95, in: 0.16 };  // both hands under a crate or the ball
 
 export async function buildAvatar(world){
   const { report, scene } = world;
-  await report('Lisa');
-  const gltf = await loadModel('people/lisa_player.glb'), model = gltf.scene;
+  await report('Ranger');
+  const gltf = await loadModel('people/ranger.glb'), model = gltf.scene;
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model), k = HEIGHT / (box.max.y - box.min.y);
   model.scale.setScalar(k);
   const mats = [];
-  model.traverse(o => { if(o.isMesh){ o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; o.material.side = THREE.FrontSide; o.material.shadowSide = THREE.FrontSide; mats.push(o.material); } });
+  model.traverse(o => { if(o.isMesh){ o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; o.material.side = THREE.FrontSide; o.material.shadowSide = THREE.FrontSide; o.material.color.setScalar(1.45); mats.push(o.material); } });
   const group = new THREE.Group(), tilt = new THREE.Group();     // group: place and heading; tilt: whole-body lean
   tilt.add(model); group.add(tilt); scene.add(group);
   const B = {}; model.traverse(o => { if(o.isBone) B[o.name] = o; });
   const hips0 = B.hips.position.clone();
 
-  // rest directions of the leg segments
+  // rest directions of the limb segments
   const dir = b => b.position.clone().normalize();
   const rest = {};
   for(const s of ['L','R']) rest[s] = { th: dir(B['shin'+s]), sh: dir(B['foot'+s]) };
-  B.chest.add(backpack());
+  for(const s of ['L','R']) Object.assign(rest[s], { up: dir(B['foreArm'+s]), fo: dir(B['hand'+s]) });
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), qa = new THREE.Quaternion(), d = new THREE.Vector3(), e = new THREE.Euler();
 
   function apply(p){
@@ -82,6 +56,12 @@ export async function buildAvatar(world){
       q3.copy(B.hips.quaternion).multiply(q2).invert();
       q1.setFromEuler(e.set(p[I['ft'+s]], p[I.yaw]*0.3 + sd*0.10, 0, 'YXZ'));
       B['foot'+s].quaternion.copy(q3.multiply(q1));
+      // arm: the same aiming, relative to the chest
+      const sw = p[I['sw'+s]], ab = p[I['ab'+s]], b = sw + p[I['el'+s]];
+      d.set(sin(ab)*sd, -cos(sw)*cos(ab), sin(sw)*cos(ab)); qa.setFromUnitVectors(r.up, d);
+      B['upperArm'+s].quaternion.copy(qa);
+      d.set((sin(ab)*0.6 - p[I['in'+s]])*sd, -cos(b), sin(b)).normalize(); q2.setFromUnitVectors(r.fo, d);
+      B['foreArm'+s].quaternion.copy(qa.invert().multiply(q2));
     }
   }
 
@@ -120,12 +100,18 @@ export async function buildAvatar(world){
     T[I.thL] = bias + S*A + land*0.75; T[I.thR] = bias - S*A + land*0.75;
     T[I.knL] = knee(C) + land*1.35; T[I.knR] = knee(-C) + land*1.35;
     T[I.ftL] = footA(S); T[I.ftR] = footA(-S); T[I.spread] = 0.055*(1-go) + 0.012;
+    // arms swing against the legs; running folds the elbows and brings the hands in front
+    const Aa = (0.20 + 0.07*min(spd, 3))*go + 0.32*run;
+    T[I.swL] = -S*Aa + 0.05 - 0.10*run + land*0.35; T[I.swR] = S*Aa + 0.05 - 0.10*run + land*0.35;
+    T[I.abL] = T[I.abR] = 0.20 - 0.04*go + 0.06*run + br*0.010 + land*0.25;
+    T[I.elL] = 0.16 + 0.16*go + 1.12*run + max(0, -S)*0.28*go; T[I.elR] = 0.16 + 0.16*go + 1.12*run + max(0, S)*0.28*go;
+    T[I.inL] = T[I.inR] = 0.02 + 0.20*run;
     P.set(T);
 
     if(w.crouch > 0.001){                           // sneaking: the crouch pose with a small gait on top
       T.set(CROUCH); const g = go;
       T[I.thL] += (S*0.42 - 0.30)*g; T[I.thR] += (-S*0.42 + 0.22)*g; T[I.knL] += (max(0,C)*0.45 - 0.35)*g; T[I.knR] += (max(0,-C)*0.45 - 0.35)*g;
-      T[I.ftR] *= 1 - g*0.6; T[I.headY] = look;
+      T[I.ftR] *= 1 - g*0.6; T[I.swL] -= S*0.30*g; T[I.swR] += S*0.30*g; T[I.headY] = look;
       mix(T, w.crouch);
     }
     if(w.air > 0.001){
@@ -138,12 +124,23 @@ export async function buildAvatar(world){
       T.fill(0);
       T[I.thL] = m*sin(kk)*0.28 + (1-m)*(0.45 + sin(tr*1.3)*0.35); T[I.thR] = -m*sin(kk)*0.28 + (1-m)*(0.45 - sin(tr*1.3)*0.35);
       T[I.knL] = m*(0.18 + max(0, cos(kk))*0.25) + (1-m)*(0.8 - sin(tr*1.3)*0.4); T[I.knR] = m*(0.18 + max(0, -cos(kk))*0.25) + (1-m)*(0.8 + sin(tr*1.3)*0.4);
-      T[I.ftL] = T[I.ftR] = 0.9; T[I.headP] = -0.85*m; T[I.spineY] = m*sin(c)*0.25; T[I.headY] = look*(1-m);
+      T[I.ftL] = T[I.ftR] = 0.9; T[I.headP] = -0.85*m; T[I.spineY] = m*sin(c)*0.12;
+      // breaststroke: reach, sweep out, fold in; sculling with the hands when upright
+      const reach = 0.5 + 0.5*cos(c), out = max(0, -sin(c));
+      T[I.swL] = T[I.swR] = m*(1.15 + 1.45*reach) + (1-m)*0.75; T[I.abL] = T[I.abR] = m*(0.12 + 0.80*out) + (1-m)*(0.62 + sin(tr)*0.22);
+      T[I.elL] = T[I.elR] = m*(1 - reach)*0.75 + (1-m)*(0.55 + cos(tr)*0.15); T[I.inL] = T[I.inR] = m*0.10*(1 - out);
+      T[I.headY] = look*(1-m);
       mix(T, w.swim);
     }
     if(w.sit > 0.001){ T.set(SIT); T[I.headY] = look; T[I.headP] += lookP + br*0.01; T[I.spineP] += br*0.012; mix(T, w.sit); }
-    P[I.spineP] -= 0.07*w.carry;
-    if(w.wave > 0.001){ P[I.headR] += sin(clock*7)*0.16*w.wave; P[I.y] += abs(sin(clock*7))*0.05*w.wave; }
+    if(w.carry > 0.001){
+      P[I.spineP] -= 0.07*w.carry;
+      for(const s of ['L','R']) for(const n in HOLD) P[I[n+s]] += (HOLD[n] + (n === 'sw' ? S*0.03*go : 0) - P[I[n+s]])*w.carry;
+    }
+    if(w.wave > 0.001){                             // the right hand goes up and swings from the elbow
+      P[I.headR] += 0.06*w.wave;
+      for(const [n, v] of [['swR', 0.25], ['abR', 1.75], ['elR', 2.75], ['inR', 0.55 + sin(clock*9)*0.38]]) P[I[n]] += (v - P[I[n]])*w.wave;
+    }
 
     apply(P);
     tilt.rotation.x = w.swim * (0.18 + 1.20*sst(spd, 0.2, 1.6));
@@ -153,7 +150,7 @@ export async function buildAvatar(world){
     const lift = -(sole() - group.position.y - ankle), pin = (1 - w.air) * (1 - w.swim) * (1 - w.sit);
     rootY = pin > 0.99 ? damp(rootY, lift, 26, dt) : rootY + (lift*pin - rootY)*min(1, dt*12);
     const prone = w.swim * sst(spd, 0.2, 1.6);      // lying at the surface instead of hanging below it
-    tilt.position.y = rootY + w.swim*0.12 + prone*0.98; tilt.position.z = -prone*0.8;
+    tilt.position.y = rootY + w.swim*0.12 + prone*0.88; tilt.position.z = -prone*0.8;
     const st = Math.floor(phase*2 + 0.5);
     const planted = st !== lastStep && go > 0.5 && s.grounded && !s.swim; lastStep = st;
     return planted;

@@ -1,12 +1,13 @@
 
 import { settings } from './quality.js';
+import { createAir } from './wind.js';
 
 // Shared audio state (read and written by main.js)
 export const A = { ac: null, master: null, noiseBuf: null, rainGainNode: null,
   fireOn: true, birdsOn: true, flash: 0 };
 
 // Scene values the audio needs; main.js sets these with setAudioEnv()
-let env = { rain: () => 0, weather: () => '', wind: () => 0, day: () => 1 };
+let env = { rain: () => 0, weather: () => '', wind: () => 0, shore: () => 0, day: () => 1 };
 export function setAudioEnv(e){ env = { ...env, ...e }; }
 
 // rain only sounds in rain and storm weather, scaled by the rain slider
@@ -15,6 +16,13 @@ export const rainVolume = () => 0.28 * env.rain() * (RAIN_BY_WEATHER[env.weather
 // called every frame so the rain fades in and out with the weather
 export function updateRainGain(){
   if(A.ac && A.rainGainNode) A.rainGainNode.gain.setTargetAtTime(rainVolume(), A.ac.currentTime, 0.6);
+}
+
+// called every frame: gusts, rustling leaves and the sea when it is near
+let air = null, airT = 0;
+export function updateAir(t){
+  if(!air || Math.abs(t - airT) < 0.05) return;     // 20 times a second is smooth enough
+  airT = t; air.set(t, env.wind(), env.shore());
 }
 
 export function applyVolume(){ if(A.master) A.master.gain.value = settings.sound ? settings.volume : 0; }
@@ -33,7 +41,8 @@ export function startAudio(){
   A.rainGainNode = A.ac.createGain(); A.rainGainNode.gain.value = rainVolume();
   src.connect(hp).connect(lp).connect(A.rainGainNode).connect(A.master);
   src.start();
-  scheduleDrip(); scheduleThunder(); scheduleWaves(); scheduleWind(); crackle(); birdChirp();
+  air = createAir(A.ac, A.master);
+  scheduleDrip(); scheduleThunder(); crackle(); birdChirp();
 }
 // only in rain and storm: the pitched drips are the rain artefacts
 const wetWeather = () => (RAIN_BY_WEATHER[env.weather()] ?? 0) > 0 && env.rain() > 0;
@@ -47,25 +56,6 @@ function scheduleDrip(){
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.08, t+0.01); g.gain.exponentialRampToValueAtTime(0.001, t+0.25);
   o.connect(g).connect(A.master); o.start(t); o.stop(t+0.3);
   setTimeout(scheduleDrip, 250 + Math.random()*1500);
-}
-function scheduleWaves(){
-  if(!A.ac) return;
-  const t = A.ac.currentTime, s = A.ac.createBufferSource(); s.buffer = A.noiseBuf;
-  const lp = A.ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 500;
-  const g = A.ac.createGain();
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.10, t+1.6); g.gain.linearRampToValueAtTime(0, t+3.2);
-  s.connect(lp).connect(g).connect(A.master); s.start(t, Math.random()*2, 3.4);
-  setTimeout(scheduleWaves, 2600 + Math.random()*1800);
-}
-function scheduleWind(){
-  if(!A.ac) return;
-  const t = A.ac.currentTime, s = A.ac.createBufferSource(); s.buffer = A.noiseBuf;
-  const bp = A.ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 380; bp.Q.value = 0.6;
-  const g = A.ac.createGain();
-  const amp = 0.03 + 0.05*Math.min(1, env.wind()/2.6);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t+2); g.gain.linearRampToValueAtTime(0, t+4.5);
-  s.connect(bp).connect(g).connect(A.master); s.start(t, Math.random()*2, 4.5);
-  setTimeout(scheduleWind, 4000 + Math.random()*4000);
 }
 function scheduleThunder(){
   if(!A.ac) return;

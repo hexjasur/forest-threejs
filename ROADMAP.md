@@ -10,7 +10,7 @@
 - [x] Fizika (Rapier): to'p, yashiklar, bochkalar, suzish
 - [x] EZ-Tree uslubidagi zich o't, LOD, grafika sozlamalari
 - [x] Yangi menyu va HUD
-- [ ] Lisa modeliga qo'l skinning (hozir mesh qo'l suyaklariga bog'lanmagan)
+- [x] Yangi personaj (ranger): qo'llari ham harakatlanadi
 - [ ] Mashina haydash
 - [ ] Map abstraksiyasi (bir nechta xarita), chunked terrain
 - [x] Yomg'ir va dengizni shaderga ko'chirish

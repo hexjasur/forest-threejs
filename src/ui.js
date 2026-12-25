@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const PLACES = [
   { id: 'camp', name: 'Forest Camp', sub: 'Warmth, company, a free seat', at: (x, z) => Math.hypot(x - CAMP.x, z - CAMP.z) < 9 },
   { id: 'bridge', name: 'The Closed Bridge', sub: 'It ends before the horizon does', at: (x, z) => x < BRIDGE.X0 - 4 && Math.abs(z) < BRIDGE.HALF_W },
-  { id: 'plaza', name: 'West Shore Plaza', sub: 'One car, nobody around', at: (x, z) => Math.abs(x - BRIDGE.PLAZA_X) < BRIDGE.PLAZA_HX && Math.abs(z) < BRIDGE.PLAZA_HZ },
+  { id: 'plaza', name: 'West Shore Plaza', sub: 'Empty stalls, nobody around', at: (x, z) => Math.abs(x - BRIDGE.PLAZA_X) < BRIDGE.PLAZA_HX && Math.abs(z) < BRIDGE.PLAZA_HZ },
   { id: 'beach', name: 'White Beach', sub: 'Mind the drifting barrels', at: (x, z) => Math.hypot(x, z) > 95 && inBeach(x, z) },
   { id: 'heights', name: 'The Heights', sub: 'Pines, and a view of the sea', at: (x, z) => groundHeight(x, z) > 13 },
 ];

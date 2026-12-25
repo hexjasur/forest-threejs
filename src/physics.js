@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SEA_Y } from './config.js';
 import { GRID, TERRAIN_SEG, TERRAIN_SIZE, groundHeight, heights } from './terrain.js';
 
-// Rigid-body world (Rapier). Static: terrain, trunks, rocks, logs, bridge, camp, car. Dynamic: props.
+// Rigid-body world (Rapier). Static: terrain, trunks, rocks, logs, bridge, camp. Dynamic: props.
 // Fixed 60 Hz steps; meshes are interpolated between the last two steps.
 export const STEP = 1/60;
 
