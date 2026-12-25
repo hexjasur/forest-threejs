@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forest — an interactive 3D forest camp</title>
 <meta name="description" content="An interactive 3D forest camp at the edge of the sea. Walk the trees, sit by the fire, change the weather and the time of day.">
 <meta name="theme-color" content="#0c1a12">
@@ -24,363 +24,95 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  /* ===== Theme: change these to match your site ===== */
-  :root{
-    --rf-bg: rgba(10,22,18,.8);
-    --rf-panel: linear-gradient(180deg,rgba(18,36,29,.94),rgba(9,20,16,.94));
-    --rf-fg: #eef5f0;
-    --rf-muted: rgba(238,245,240,.6);
-    --rf-line: rgba(238,245,240,.1);
-    --rf-accent: #8fd3a0;
-    --rf-accent-2: #f2c58a;             /* warm fire colour, used sparingly */
-    --rf-accent-ink: #0b1911;
-    --rf-radius: 20px;
-    --rf-font: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --rf-serif: 'Fraunces', Georgia, "Times New Roman", serif;
-    --rf-sky: #9fb4ad;
-    --rf-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){ --rf-sky: #1d2a27; }
-  }
-  :root[data-theme="dark"]{ --rf-sky: #1d2a27; }
-
-  html,body{margin:0;height:100%;overflow:hidden;background:var(--rf-sky)}
-  .rf-root{position:fixed;inset:0;overflow:hidden;background:var(--rf-sky);font-family:var(--rf-font);color:var(--rf-fg);user-select:none;-webkit-user-select:none;-webkit-font-smoothing:antialiased}
-  .rf-root.rf-embed{position:relative;width:100%;height:100%;border-radius:var(--rf-radius)}
-  .rf-root canvas.rf-gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-  .rf-root.rf-locked canvas.rf-gl{cursor:none}
-  [hidden]{display:none !important}
-  :focus-visible{outline:2px solid var(--rf-accent);outline-offset:2px}
-
-  /* ===== start / loading screen ===== */
-  .rf-start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;z-index:5;
-    background:
-      radial-gradient(ellipse at 22% 12%,rgba(143,211,160,.16),transparent 52%),
-      radial-gradient(ellipse at 85% 95%,rgba(242,197,138,.10),transparent 48%),
-      radial-gradient(ellipse at center,rgba(6,14,11,.35),rgba(6,14,11,.9));
-    transition:opacity .7s ease}
-  .rf-start.rf-hidden{opacity:0;pointer-events:none}
-  .rf-card{width:min(420px,100%);box-sizing:border-box;padding:40px 36px 32px;text-align:center;border-radius:28px;
-    background:var(--rf-panel);border:1px solid var(--rf-line);box-shadow:var(--rf-shadow);
-    animation:rf-rise .8s cubic-bezier(.2,.7,.2,1) both}
-  @keyframes rf-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-
-  .rf-orb{position:relative;width:54px;height:54px;margin:0 auto 18px}
-  .rf-orb::before,.rf-orb::after{content:"";position:absolute;inset:0;border-radius:50%}
-  .rf-orb::before{border:1px solid rgba(143,211,160,.35);animation:rf-spin 9s linear infinite}
-  .rf-orb::after{inset:9px;background:radial-gradient(circle at 35% 30%,#d9f5e1,var(--rf-accent) 45%,#2f6b45 100%);box-shadow:0 0 24px rgba(143,211,160,.55)}
-  .rf-orb span{position:absolute;inset:0;animation:rf-spin 9s linear infinite}
-  .rf-orb span::before{content:"";position:absolute;left:50%;top:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--rf-accent-2);box-shadow:0 0 10px var(--rf-accent-2)}
-  @keyframes rf-spin{to{transform:rotate(360deg)}}
-
-  .rf-kicker{display:inline-flex;align-items:center;gap:12px;font-size:10.5px;font-weight:500;letter-spacing:.3em;text-transform:uppercase;color:var(--rf-accent)}
-  .rf-kicker::before,.rf-kicker::after{content:"";width:22px;height:1px;background:currentColor;opacity:.5}
-  .rf-title{margin:12px 0 10px;font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:clamp(44px,8vw,64px);letter-spacing:-.01em;line-height:1}
-  .rf-sub{margin:0 auto 26px;color:var(--rf-muted);font-size:14px;max-width:32ch;line-height:1.65}
-
-  .rf-load{display:flex;flex-direction:column;align-items:center;gap:12px;margin:4px 0 24px}
-  .rf-bar{width:100%;height:4px;border-radius:99px;background:rgba(238,245,240,.08);overflow:hidden}
-  .rf-bar i{position:relative;display:block;height:100%;width:0;border-radius:99px;overflow:hidden;
-    background:linear-gradient(90deg,#4f9c68,var(--rf-accent) 70%,#d9f5e1);transition:width .45s cubic-bezier(.3,.7,.3,1);box-shadow:0 0 16px rgba(143,211,160,.5)}
-  .rf-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:rf-shine 1.8s ease-in-out infinite}
-  @keyframes rf-shine{to{transform:translateX(100%)}}
-  .rf-step{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--rf-muted);min-height:1.2em;font-variant-numeric:tabular-nums}
-  .rf-tip{font-family:var(--rf-serif);font-style:italic;font-size:15px;color:var(--rf-fg);opacity:.92;min-height:2.6em;display:flex;align-items:center;justify-content:center;line-height:1.4;transition:opacity .4s ease}
-  .rf-tip.rf-fade{opacity:0}
-
-  .rf-btn{appearance:none;border:1px solid rgba(238,245,240,.16);background:rgba(238,245,240,.05);color:var(--rf-fg);
-    font:inherit;font-size:13.5px;font-weight:500;padding:10px 18px;border-radius:999px;cursor:pointer;
-    transition:background .2s,transform .15s,border-color .2s,box-shadow .2s,opacity .2s}
-  .rf-btn:hover{background:rgba(238,245,240,.12);border-color:rgba(238,245,240,.32)}
-  .rf-btn:active{transform:scale(.97)}
-  .rf-btn:disabled{opacity:.55;cursor:default}
-  .rf-btn.rf-primary{position:relative;width:100%;box-sizing:border-box;padding:14px 28px;border:0;border-radius:999px;font-size:14.5px;font-weight:600;letter-spacing:.01em;
-    background:linear-gradient(135deg,#b6ecc4 0%,var(--rf-accent) 55%,#6fbf86 100%);color:var(--rf-accent-ink);
-    box-shadow:0 10px 30px rgba(143,211,160,.28),inset 0 1px 0 rgba(255,255,255,.4)}
-  .rf-btn.rf-primary::after{content:"→";position:absolute;right:22px;top:50%;transform:translate(0,-50%);transition:transform .25s ease}
-  .rf-btn.rf-primary:hover{box-shadow:0 14px 36px rgba(143,211,160,.38),inset 0 1px 0 rgba(255,255,255,.4)}
-  .rf-btn.rf-primary:hover::after{transform:translate(4px,-50%)}
-  .rf-btn.rf-primary:disabled{background:rgba(143,211,160,.35);color:rgba(11,25,17,.7);box-shadow:none}
-  .rf-btn.rf-primary:disabled::after{content:""}
-
-  /* ===== top-left toggle ===== */
-  .rf-toggle{position:absolute;top:14px;left:14px;z-index:4;padding:9px 18px;background:var(--rf-bg);border-color:rgba(238,245,240,.14);font-size:13px;letter-spacing:.02em}
-
-  /* ===== menu ===== */
-  /* pause menu: centred over a darkened, blurred scene (shown while paused) */
-  .rf-backdrop{position:absolute;inset:0;z-index:5;background:radial-gradient(ellipse at center,rgba(3,8,6,.66),rgba(3,8,6,.9));
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .3s ease}
-  .rf-root.rf-paused .rf-backdrop{opacity:1;pointer-events:auto}
-  .rf-menu{position:absolute;left:50%;top:50%;width:min(440px,calc(100% - 32px));max-height:calc(100% - 40px);overflow:auto;box-sizing:border-box;padding:30px 30px 24px;
-    background:var(--rf-panel);border:1px solid var(--rf-line);border-radius:28px;box-shadow:var(--rf-shadow);
-    z-index:6;scrollbar-width:thin;scrollbar-color:rgba(238,245,240,.18) transparent;
-    transform:translate(-50%,-50%);transition:opacity .3s ease,transform .3s cubic-bezier(.2,.7,.2,1)}
-  .rf-menu:not(.rf-open){opacity:0;transform:translate(-50%,-46%) scale(.97);pointer-events:none}
-  .rf-head{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:2px}
-  .rf-menu h2{margin:0;font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:30px;letter-spacing:-.005em}
-  .rf-menu .rf-meta{margin:2px 0 0;font-size:12px;color:var(--rf-muted);text-align:center}
-  .rf-stack{display:flex;flex-direction:column;gap:10px;margin-top:20px}
-  .rf-stack .rf-btn{width:100%;box-sizing:border-box;padding:13px 16px;border-radius:14px;font-size:14px;text-align:center}
-  .rf-stack .rf-btn.rf-primary{padding:14px 16px;font-size:15px}
-  .rf-stack .rf-btn.rf-primary::after{content:none}
-  .rf-btn.rf-danger:hover{border-color:rgba(255,130,120,.5);color:#ffb8b0;background:rgba(255,110,100,.08)}
-  .rf-kbd-hint{margin:14px 0 0;text-align:center;font-size:11.5px;color:var(--rf-muted)}
-  /* quit confirmation */
-  .rf-confirm{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(3,8,6,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:rf-fade .2s ease both}
-  .rf-confirm-card{width:min(360px,100%);box-sizing:border-box;padding:30px 28px 24px;text-align:center;border-radius:24px;background:var(--rf-panel);border:1px solid var(--rf-line);box-shadow:var(--rf-shadow);animation:rf-rise .35s cubic-bezier(.2,.7,.2,1) both}
-  .rf-confirm-card h3{margin:0;font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:26px}
-  .rf-confirm-card p{margin:10px 0 0;font-size:13.5px;color:var(--rf-muted);line-height:1.5}
-  .rf-confirm-card .rf-note{color:#f2c58a}
-  .rf-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
-  .rf-confirm-actions .rf-btn{padding:12px;border-radius:14px;font-size:14px}
-  .rf-confirm-actions .rf-btn.rf-primary{padding:12px;font-size:14px}
-  .rf-confirm-actions .rf-btn.rf-primary::after{content:none}
-  .rf-confirm-actions .rf-btn.rf-yes{background:rgba(255,110,100,.14);border-color:rgba(255,130,120,.45);color:#ffd0c9}
-  .rf-confirm-actions .rf-btn.rf-yes:hover{background:rgba(255,110,100,.24)}
-  .rf-sec{margin-top:18px}
-  .rf-sec > .rf-lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--rf-muted);margin-bottom:9px}
-  .rf-sec > .rf-lbl b{color:var(--rf-accent);font-weight:600;letter-spacing:.02em;text-transform:none;font-size:12px;font-variant-numeric:tabular-nums}
-  .rf-chips{display:flex;flex-wrap:wrap;gap:6px}
-  .rf-chip{appearance:none;border:1px solid var(--rf-line);background:rgba(238,245,240,.04);color:var(--rf-fg);font:inherit;font-size:12.5px;
-    padding:7px 13px;border-radius:999px;cursor:pointer;transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
-  .rf-chip:hover{border-color:rgba(238,245,240,.3);background:rgba(238,245,240,.08)}
-  .rf-chip.rf-on{background:linear-gradient(135deg,#b6ecc4,var(--rf-accent));color:var(--rf-accent-ink);border-color:transparent;font-weight:600;box-shadow:0 4px 14px rgba(143,211,160,.22)}
-  .rf-menu select{width:100%;appearance:none;font:inherit;font-size:13px;color:var(--rf-fg);padding:9px 34px 9px 12px;border-radius:12px;border:1px solid var(--rf-line);background:rgba(238,245,240,.04) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238fd3a0' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center}
-  .rf-menu input[type=range]{width:100%;margin:6px 0 2px;appearance:none;-webkit-appearance:none;height:4px;border-radius:99px;background:rgba(238,245,240,.12);accent-color:var(--rf-accent);cursor:pointer}
-  .rf-menu input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#f4fbf6;box-shadow:0 0 0 4px rgba(143,211,160,.25),0 2px 6px rgba(0,0,0,.4)}
-  .rf-menu input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#f4fbf6;box-shadow:0 0 0 4px rgba(143,211,160,.25)}
-  .rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .rf-menu .rf-sec > .rf-lbl{margin-bottom:9px}
-  .rf-grid .rf-btn{width:100%;box-sizing:border-box;padding:10px 10px;font-size:12.5px;border-radius:12px;text-align:center}
-  .rf-grid .rf-btn.rf-on{background:rgba(143,211,160,.16);border-color:rgba(143,211,160,.5)}
-  .rf-grid .rf-btn.rf-on::before{content:"";display:inline-block;width:6px;height:6px;margin-right:7px;border-radius:50%;background:var(--rf-accent);box-shadow:0 0 8px var(--rf-accent);vertical-align:2px}
-  .rf-grid .rf-btn.rf-primary{grid-column:1 / -1;padding:12px;font-size:13.5px;border-radius:12px}
-  .rf-grid .rf-btn.rf-primary::after{content:none}
-  .rf-menu details{margin-top:18px;font-size:12px;color:var(--rf-muted);line-height:2;border-top:1px solid var(--rf-line);padding-top:12px}
-  .rf-menu summary{cursor:pointer;color:var(--rf-fg);list-style:none;font-size:12.5px}
-  .rf-menu summary::-webkit-details-marker{display:none}
-  .rf-menu summary::after{content:"+";float:right;color:var(--rf-accent);font-size:15px;line-height:1}
-  .rf-menu details[open] summary::after{content:"–"}
-  .rf-menu kbd{font:inherit;font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid rgba(238,245,240,.25);background:rgba(238,245,240,.07)}
-
-  /* ===== navigation map (bottom-left) ===== */
-  .rf-nav{position:absolute;left:16px;bottom:16px;width:240px;height:150px;border-radius:20px;overflow:hidden;z-index:4;cursor:pointer;
-    border:1.5px solid rgba(255,255,255,.85);box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 4px rgba(10,22,18,.25);background:#2a6a74;transition:opacity .2s ease,transform .2s ease}
-  .rf-nav:hover{transform:translateY(-2px)}
-  .rf-nav canvas{position:absolute;left:-25%;top:-45%;width:150%;height:190%;display:block;transform:perspective(280px) rotateX(38deg);transform-origin:50% 65.8%}
-  .rf-nav-arrow{position:absolute;left:50%;top:calc(80% - 11px);width:22px;height:22px;margin-left:-11px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
-  .rf-nav-dist{position:absolute;left:12px;top:10px;font-size:14px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;letter-spacing:.01em}
-  .rf-nav-compass{position:absolute;left:12px;bottom:10px;width:30px;height:30px;border-radius:50%;background:rgba(10,22,18,.72);box-shadow:0 0 0 1px rgba(255,255,255,.12);
-    display:flex;align-items:center;justify-content:center;pointer-events:none;transition:transform .15s linear}
-  .rf-nav-compass span{position:absolute;top:1px;font-size:10.5px;font-weight:700;color:#ff6a6a}
-  .rf-nav-compass::after{content:"";position:absolute;width:2px;height:14px;bottom:50%;background:rgba(255,255,255,.2)}
-  .rf-root:has(.rf-menu.rf-open) .rf-nav{opacity:0;pointer-events:none}
-  .rf-root:has(.rf-start:not(.rf-hidden)) .rf-nav{display:none}
-  @media (max-width:600px){ .rf-nav{width:176px;height:110px;left:10px;bottom:10px} .rf-nav-dist{font-size:12.5px} .rf-nav-compass{width:24px;height:24px} }
-
-  /* ===== big map (M) ===== */
-  .rf-bigmap{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;background:rgba(4,10,8,.7);animation:rf-fade .3s ease both}
-  @keyframes rf-fade{from{opacity:0}to{opacity:1}}
-  .rf-bm-card{width:min(960px,100%);box-sizing:border-box;padding:18px;border-radius:var(--rf-radius);background:var(--rf-panel);border:1px solid var(--rf-line);box-shadow:0 30px 80px rgba(0,0,0,.55)}
-  .rf-bm-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
-  .rf-bm-head b{font-family:var(--rf-serif);font-style:italic;font-weight:300;font-size:24px;margin-right:auto}
-  .rf-bm-head span{font-size:12px;color:var(--rf-muted);flex-basis:100%;order:3}
-  #rf-bm-canvas{display:block;width:100%;height:auto;aspect-ratio:900/640;border-radius:14px;cursor:crosshair;background:#1d3b40}
-  .rf-bm-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;font-size:12px;color:var(--rf-muted)}
-  .rf-bm-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
-
-  /* ===== touch ===== */
-  .rf-touch{display:none;position:absolute;right:16px;bottom:16px;gap:12px;z-index:4}
-  .rf-touch .rf-btn{width:76px;height:76px;padding:0;border-radius:50%;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:rgba(10,22,18,.6)}
-  @media (pointer:coarse){ .rf-touch{display:flex} }
-  @media (max-width:600px){ .rf-menu{padding:24px 20px 20px} .rf-card{padding:30px 22px 24px} .rf-title{font-size:44px} }
-  /* ===== visual pass: square panels with corner brackets, no pill shapes ===== */
-  :root{ --rf-radius: 0px; --rf-bracket: #8fd3a0; }
-  .rf-panel-x{
-    background:
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 18px 2px no-repeat,
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 2px 18px no-repeat,
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 18px 2px no-repeat,
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 2px 18px no-repeat,
-      var(--rf-panel);
-    border:1px solid var(--rf-line); border-radius:0; box-shadow:0 28px 70px rgba(0,0,0,.5);
-  }
-  .rf-card, .rf-menu, .rf-bm-card, .rf-confirm-card{ border-radius:0 !important; }
-  .rf-card{ background:var(--rf-panel) !important; }
-  .rf-menu, .rf-bm-card, .rf-confirm-card{ background:
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 18px 2px no-repeat,
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) left top / 2px 18px no-repeat,
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 18px 2px no-repeat,
-      linear-gradient(var(--rf-bracket),var(--rf-bracket)) right bottom / 2px 18px no-repeat,
-      var(--rf-panel) !important; }
-  .rf-btn{ border-radius:0 !important; letter-spacing:.04em; text-transform:uppercase; font-size:12px !important; }
-  .rf-btn.rf-primary{ background:var(--rf-accent) !important; color:var(--rf-accent-ink) !important; box-shadow:none !important; }
-  .rf-chip{ border-radius:0 !important; }
-  .rf-chip.rf-on{ border-radius:0 !important; box-shadow:none; }
-  .rf-toggle{ border-radius:0 !important; }
-  .rf-root:has(.rf-start:not(.rf-hidden)) .rf-toggle, .rf-root:has(.rf-menu.rf-open) .rf-toggle{ display:none; }
-  .rf-nav{ border-radius:0 !important; border:1px solid var(--rf-bracket) !important; }
-  .rf-menu select, .rf-menu input[type=range]{ border-radius:0; }
-  .rf-menu input[type=range]::-webkit-slider-thumb{ border-radius:0 !important; }
-  .rf-grid .rf-btn.rf-on::before{ border-radius:0; }
-  .rf-confirm-card{ animation:rf-rise .35s cubic-bezier(.2,.7,.2,1) both; }
-
-  /* pause menu: compact, no scrolling */
-  .rf-menu{ width:min(400px,calc(100% - 32px)); max-height:none; overflow:visible; padding:26px 26px 20px; }
-  .rf-menu .rf-head h2{ font-size:28px; }
-  .rf-menu .rf-stack{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
-  .rf-menu .rf-stack .rf-btn.rf-primary{ grid-column:1 / -1; }
-  .rf-menu .rf-sec{ margin-top:14px; }
-  .rf-menu .rf-sec > .rf-lbl{ margin-bottom:8px; font-size:10px; }
-  .rf-menu .rf-chips{ gap:5px; }
-  .rf-menu .rf-chip{ padding:6px 10px; font-size:12px; }
-  .rf-menu .rf-grid{ grid-template-columns:1fr 1fr 1fr; }
-  .rf-menu .rf-grid .rf-btn{ padding:9px 6px; font-size:11px !important; }
-  .rf-kbd-hint{ margin-top:14px; font-size:10.5px; letter-spacing:.06em; }
-  .rf-menu .rf-kbd-hint kbd{ margin:0 1px; }
-
-  /* compact big map: header always visible, map fits the viewport */
-  .rf-bm-card{ width:min(780px,100%); max-height:calc(100% - 28px); overflow:hidden; padding:14px 16px; box-sizing:border-box; display:flex; flex-direction:column; }
-  .rf-bm-head{ margin-bottom:10px; gap:8px; }
-  .rf-bm-head b{ font-size:20px; }
-  .rf-bm-head .rf-btn{ padding:7px 12px; font-size:10.5px !important; }
-  .rf-bm-head span{ font-size:11px; }
-  #rf-bm-canvas{ width:auto; max-width:100%; height:min(56vh,520px); aspect-ratio:900/640; margin:0 auto; border-radius:0; }
-  .rf-bm-legend{ margin-top:10px; gap:12px; font-size:11px; }
-
-  /* start screen: keep the orb, add the GitHub link */
-  .rf-card{ width:min(440px,100%); }
-  .rf-card .rf-start-links{ display:flex; gap:8px; margin-top:10px; }
-  .rf-card .rf-start-links .rf-btn{ flex:1; padding:11px 12px; }
-  .rf-gh{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:var(--rf-fg); }
-  .rf-gh svg{ width:15px; height:15px; fill:currentColor; }
-
-  @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none !important;transition:none !important} }
-</style>
 </head>
 <body>
+<div class="root" id="root">
 
-<div class="rf-root" id="rf-root">
-  <div class="rf-start" id="rf-start">
-    <div class="rf-card">
-      <div class="rf-orb" aria-hidden="true"><span></span></div>
-      <div class="rf-kicker">Interactive scene</div>
-      <h1 class="rf-title">Forest</h1>
-      <p class="rf-sub" id="rf-sub">A forest camp at the edge of the sea. A fire and the rain. The scene loads first, then sound starts when you enter.</p>
-      <div class="rf-load" id="rf-load" hidden>
-        <div class="rf-bar"><i id="rf-bar-fill"></i></div>
-        <div class="rf-step" id="rf-step">Preparing…</div>
-        <div class="rf-tip" id="rf-tip"></div>
-      </div>
-      <button class="rf-btn rf-primary" id="rf-enter">Start</button>
-      <div class="rf-start-links">
-        <a class="rf-btn rf-gh" href="https://github.com/hexjasur/forest-threejs" target="_blank" rel="noopener">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-          GitHub
-        </a>
-      </div>
+  <!-- HUD -->
+  <div class="hud">
+    <div class="compass" aria-hidden="true"><div id="compass-in"></div><i></i></div>
+    <div class="top-left">
+      <button type="button" class="hud-btn" id="hud-menu" aria-haspopup="dialog" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M0 1h16M0 6h11M0 11h16"/></svg><span>Menu</span></button>
+      <span class="hud-clock" id="hud-clock">09:00</span>
+    </div>
+    <div class="top-right"><div class="mush" id="mush" aria-label="Mushrooms found"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10a8 7 0 0 1 16 0z" fill="#d8493c"/><path d="M8 10h4l.8 7H7.200z" fill="#f1e6cf"/><circle cx="7" cy="7" r="1.200" fill="#fff"/><circle cx="12.500" cy="6" r="1.400" fill="#fff"/></svg><b id="mush-n">0</b><span>/ <span id="mush-all">12</span></span></div><output class="fps" id="fps" hidden></output></div>
+    <div class="place" id="place" role="status"><b id="place-name"></b><span id="place-sub"></span></div>
+    <div class="dot" aria-hidden="true"></div>
+    <div class="prompt" id="prompt" role="status"><p><kbd>E</kbd><span id="prompt-text"></span></p><p id="prompt-alt" hidden><kbd>LMB</kbd><span id="prompt-alt-text"></span></p></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="stamina" id="stamina" aria-hidden="true"><i></i></div>
+    <div class="hints" id="hints"><span><kbd>WASD</kbd> move</span><span><kbd>Shift</kbd> run</span><span><kbd>Space</kbd> jump</span><span><kbd>C</kbd> sneak</span><span><kbd>E</kbd> interact</span><span><kbd>V</kbd> view</span><span><kbd>M</kbd> map</span></div>
+    <button type="button" class="nav" id="nav" aria-label="Open the map">
+      <canvas id="nav-c" width="600" height="475"></canvas>
+      <svg class="nav-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 17 L4 21 Z"/></svg>
+      <span class="nav-dist" id="nav-dist"></span>
+      <span class="nav-compass" id="nav-compass"><span>N</span></span>
+    </button>
+    <div class="stick" id="stick" hidden><i></i></div>
+    <div class="touch">
+      <button type="button" id="t-throw" hidden>Throw</button><button type="button" id="t-use">Use</button>
+      <button type="button" id="t-run">Run</button><button type="button" id="t-crouch">Sneak</button><button type="button" id="t-jump">Jump</button>
     </div>
   </div>
 
-  <button class="rf-btn rf-toggle" id="rf-toggle" aria-expanded="false">ESC</button>
-  <div class="rf-nav" id="rf-nav" role="button" aria-label="Map (M)" title="Map (M)">
-    <canvas id="rf-nav-c" width="600" height="475"></canvas>
-    <svg class="rf-nav-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 21 L12 17 L4 21 Z" fill="#fff" stroke="#1b2b22" stroke-width="1.5" stroke-linejoin="round"/></svg>
-    <div class="rf-nav-dist" id="rf-nav-dist">Map (M)</div>
-    <div class="rf-nav-compass" id="rf-nav-compass"><span>N</span></div>
-  </div>
+  <!-- title -->
+  <main class="title" id="title">
+    <div class="title-in">
+      <h1>Forest</h1>
+      <p class="lead">A camp at the edge of the sea. Light the fire, find twelve mushrooms, or just walk until the weather turns.</p>
+      <div class="load"><div class="bar"><i id="bar"></i></div><span id="step" role="status">Preparing</span></div>
+      <div class="title-actions">
+        <button type="button" class="btn primary" id="enter" disabled>Loading</button>
+        <button type="button" class="btn" id="title-settings">Settings</button>
+        <a class="btn" href="https://github.com/hexjasur/forest-threejs" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      </div>
+    </div>
+  </main>
 
-  <div class="rf-bigmap" id="rf-bigmap" hidden>
-    <div class="rf-bm-card">
-      <div class="rf-bm-head">
-        <b>Map</b>
-        <button class="rf-btn" id="rf-bm-clear">Clear route</button>
-        <button class="rf-btn" id="rf-bm-close">Close</button>
-        <span>Click the map to set a destination. The pink route guides you. M or Esc closes.</span>
-      </div>
-      <canvas id="rf-bm-canvas" width="900" height="640"></canvas>
-      <div class="rf-bm-legend">
-        <span><i style="background:#f3e7c4"></i>Tents</span>
-        <span><i style="background:#e0584a"></i>People</span>
-        <span><i style="background:#ff8a3a"></i>Campfire</span>
-        <span><i style="background:#ff3fa4"></i>Destination</span>
-        <span><i style="background:#ffffff"></i>You</span>
-      </div>
+  <!-- map -->
+  <div class="bigmap" id="bigmap" hidden>
+    <div class="card" role="dialog" aria-label="Map">
+      <header><h2>Map</h2><button type="button" class="btn" id="bm-clear">Clear route</button><button type="button" class="btn" id="bm-close">Close</button></header>
+      <canvas id="bm-canvas" width="900" height="640"></canvas>
+      <footer><span><i style="background:#f3e7c4"></i>Tent</span><span><i style="background:#e0584a"></i>People</span><span><i style="background:#ff8a3a"></i>Campfire</span><span><i style="background:#d8342a"></i>Mushroom you passed</span><span><i style="background:#ff3fa4"></i>Destination</span><span class="tip">Click anywhere to set a destination</span></footer>
     </div>
   </div>
 
-  <div class="rf-backdrop" aria-hidden="true"></div>
-
-  <nav class="rf-menu rf-panel-x" id="rf-menu" aria-label="Pause menu">
-    <div class="rf-head"><h2>Paused</h2><p class="rf-meta">Forest · the scene is frozen</p></div>
-
-    <div class="rf-stack">
-      <button class="rf-btn rf-primary" id="rf-resume">Resume</button>
-      <button class="rf-btn" id="rf-map">Map (M)</button>
-      <button class="rf-btn" id="rf-fs">Fullscreen</button>
-      <button class="rf-btn" id="rf-home">Main menu</button>
-      <button class="rf-btn rf-danger" id="rf-quit" aria-haspopup="dialog">Quit</button>
-    </div>
-
-    <div class="rf-sec">
-      <div class="rf-lbl">Weather</div>
-      <select id="rf-weather" aria-label="Weather">
-        <option value="clear" selected>Clear</option>
-        <option value="cloudy">Cloudy</option>
-        <option value="rain">Light rain</option>
-        <option value="storm">Storm</option>
-        <option value="fog">Fog</option>
-        <option value="snow">Snow</option>
-      </select>
-    </div>
-
-    <div class="rf-sec">
-      <div class="rf-lbl">Time of day</div>
-      <select id="rf-time" aria-label="Time of day">
-        <option value="morning">Morning</option>
-        <option value="noon" selected>Noon</option>
-        <option value="evening">Evening</option>
-        <option value="night">Night</option>
-      </select>
-    </div>
-
-    <div class="rf-sec">
-      <div class="rf-lbl">Rain <b id="rf-rain-val">0%</b></div>
-      <input type="range" id="rf-rain" min="0" max="100" value="0" aria-label="Rain intensity">
-    </div>
-
-    <div class="rf-sec">
-      <div class="rf-lbl">Scene</div>
-      <div class="rf-grid">
-        <button class="rf-btn rf-on" id="rf-fire">Fire: on</button>
-        <button class="rf-btn rf-on" id="rf-birds">Birds: on</button>
-        <button class="rf-btn" id="rf-sound">Sound: on</button>
+  <!-- pause menu -->
+  <dialog class="menu" id="menu" aria-labelledby="menu-h">
+    <div class="menu-in">
+      <aside>
+        <h2 id="menu-h"><span class="g">Paused</span><span class="t">Settings</span></h2>
+        <button type="button" class="btn primary" id="m-resume" autofocus><span class="g">Resume</span><span class="t">Back</span></button>
+        <div class="tabs" role="tablist" aria-label="Settings" aria-orientation="vertical">
+          <button type="button" role="tab" id="tab-world" aria-controls="p-world" aria-selected="true">World</button>
+          <button type="button" role="tab" id="tab-graphics" aria-controls="p-graphics" aria-selected="false" tabindex="-1">Graphics</button>
+          <button type="button" role="tab" id="tab-camera" aria-controls="p-camera" aria-selected="false" tabindex="-1">Camera</button>
+          <button type="button" role="tab" id="tab-sound" aria-controls="p-sound" aria-selected="false" tabindex="-1">Sound</button>
+          <button type="button" role="tab" id="tab-keys" aria-controls="p-keys" aria-selected="false" tabindex="-1">Controls</button>
+        </div>
+        <div class="links">
+          <button type="button" class="g" id="m-map">Open map</button>
+          <button type="button" class="g" id="m-unstuck">Return to camp</button>
+          <button type="button" id="m-full">Fullscreen</button>
+          <button type="button" class="g" id="m-title">Main menu</button>
+          <button type="button" id="m-quit">Quit</button>
+        </div>
+      </aside>
+      <div class="panels">
+        <section role="tabpanel" id="p-world" aria-labelledby="tab-world"><div class="field"><span class="lbl" id="l-o-weather">Weather</span><div class="chips" id="o-weather" role="group" aria-labelledby="l-o-weather"></div></div><div class="field"><label for="o-rain">Rain</label><output id="o-rain-v" for="o-rain"></output><input type="range" id="o-rain" min="0" max="100" step="5"></div><div class="field"><span class="lbl" id="l-o-time">Time of day</span><div class="chips" id="o-time" role="group" aria-labelledby="l-o-time"></div></div><div class="field"><label for="o-hour">Clock</label><output id="o-hour-v" for="o-hour"></output><input type="range" id="o-hour" min="0" max="23.9" step="0.1"></div><div class="row"><span id="l-o-cycle">Day and night cycle<small>Time keeps moving while you walk</small></span><button type="button" class="switch" role="switch" aria-checked="false" id="o-cycle" aria-labelledby="l-o-cycle"></button></div><div class="row"><span id="l-o-fire">Campfire</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-fire" aria-labelledby="l-o-fire"></button></div><div class="row"><span id="l-o-birds">Birds</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-birds" aria-labelledby="l-o-birds"></button></div></section>
+        <section role="tabpanel" id="p-graphics" aria-labelledby="tab-graphics" hidden><div class="field"><span class="lbl" id="l-o-quality">Quality</span><div class="chips" id="o-quality" role="group" aria-labelledby="l-o-quality"></div></div><p class="note">Low is for older or weak graphics. High and Ultra need a dedicated card.</p><div class="row"><span id="l-o-dyn">Dynamic resolution<small>Lowers sharpness to keep the frame rate up</small></span><button type="button" class="switch" role="switch" aria-checked="false" id="o-dyn" aria-labelledby="l-o-dyn"></button></div><div class="row"><span id="l-o-fps">Show frame rate</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-fps" aria-labelledby="l-o-fps"></button></div></section>
+        <section role="tabpanel" id="p-camera" aria-labelledby="tab-camera" hidden><div class="field"><label for="o-fov">Field of view</label><output id="o-fov-v" for="o-fov"></output><input type="range" id="o-fov" min="45" max="90" step="1"></div><div class="field"><label for="o-sens">Mouse sensitivity</label><output id="o-sens-v" for="o-sens"></output><input type="range" id="o-sens" min="0.2" max="3" step="0.1"></div><div class="row"><span id="l-o-invert">Invert vertical look</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-invert" aria-labelledby="l-o-invert"></button></div></section>
+        <section role="tabpanel" id="p-sound" aria-labelledby="tab-sound" hidden><div class="row"><span id="l-o-sound">Sound</span><button type="button" class="switch" role="switch" aria-checked="false" id="o-sound" aria-labelledby="l-o-sound"></button></div><div class="field"><label for="o-volume">Volume</label><output id="o-volume-v" for="o-volume"></output><input type="range" id="o-volume" min="0" max="100" step="5"></div></section>
+        <section role="tabpanel" id="p-keys" aria-labelledby="tab-keys" hidden><dl class="keys"><div><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk, or swim</dd></div><div><dt><kbd>Shift</kbd></dt><dd>Run while stamina lasts</dd></div><div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div><div><dt><kbd>C</kbd></dt><dd>Sneak</dd></div><div><dt><kbd>E</kbd></dt><dd>Pick up, sit, light the fire</dd></div><div><dt><kbd>F</kbd></dt><dd>Throw what you carry (or left click)</dd></div><div><dt><kbd>G</kbd></dt><dd>Greet</dd></div><div><dt><kbd>V</kbd></dt><dd>First or third person</dd></div><div><dt><kbd>Wheel</kbd></dt><dd>Camera distance</dd></div><div><dt><kbd>M</kbd></dt><dd>Map</dd></div><div><dt><kbd>Esc</kbd></dt><dd>This menu</dd></div></dl><p class="note">On a phone, drag the left side to walk and the right side to look.</p></section>
       </div>
     </div>
+  </dialog>
 
-    <p class="rf-kbd-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>C</kbd> crouch · <kbd>M</kbd> map · <kbd>Esc</kbd> resume</p>
-  </nav>
-
-  <div class="rf-confirm" id="rf-confirm" hidden>
-    <div class="rf-confirm-card" role="dialog" aria-modal="true" aria-labelledby="rf-confirm-title">
-      <h3 id="rf-confirm-title">Quit Forest?</h3>
-      <p>This closes the browser tab.</p>
-      <p class="rf-note" id="rf-confirm-note" hidden>Your browser blocked closing this tab. Please close it yourself.</p>
-      <div class="rf-confirm-actions">
-        <button class="rf-btn" id="rf-quit-no">No</button>
-        <button class="rf-btn rf-yes" id="rf-quit-yes">Yes</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="rf-touch">
-    <button class="rf-btn" id="rf-crouch">Crouch</button>
-    <button class="rf-btn" id="rf-jump">Jump</button>
-  </div>
+  <dialog class="ask" id="quit" aria-labelledby="quit-h">
+    <form method="dialog"><h2 id="quit-h">Leave the forest?</h2><p>Mushrooms you found are not saved.</p><div><button class="btn" value="no" autofocus>Stay</button><button class="btn danger" value="yes">Quit</button></div></form>
+  </dialog>
 </div>
-
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

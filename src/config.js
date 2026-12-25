@@ -9,10 +9,8 @@ export const FLOOR = -6;
 export const FLAT_H = 3.5;
 export const CAMP = { x: 12, z: -10 };           // campsite (flattened clearing)
 export const TENT = { x: CAMP.x - 5.5, z: CAMP.z - 2 };
-export const GRAVITY = 22, JUMP_V = 7.6, EYE_STAND = 1.7, EYE_CROUCH = 0.85;
-export const TREE_COUNT = 340, ROCK_COUNT = 110, LOG_COUNT = 22, GRASS_COUNT = 48000, GRASS_SCALE = 0.25;   // grass clumps; GRASS_SCALE sizes grass.glb
-export const FLOWER_COUNT = 700, FOAM_COUNT = 420, BIRD_COUNT = 10, BUTTERFLY_COUNT = 14;
-export const FIREFLY_COUNT = 90, SNOW_COUNT = 2500, RAIN = 14000, RX = 45, LEN = 0.9;
+export const GRAVITY = 21, JUMP_V = 7.2, EYE_STAND = 1.65, EYE_CROUCH = 0.95;
+export const BIRD_COUNT = 10, BUTTERFLY_COUNT = 14, FIREFLY_COUNT = 90;
 
 // bridge: two lanes (one each way, concrete median) with pedestrian sidewalks behind railings, from a flat plaza on the west shore out over the sea.
 // the far end (X1) is closed: striped barrier, STOP sign per lane, ROAD CLOSED plate

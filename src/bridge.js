@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { BRIDGE } from './config.js';
 import { getHeight } from './terrain.js';
 import { hash } from './noise.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeStatic } from './geom.js';
+import { loadModel } from './load.js';
 
 // bridge + plaza: built from main.js after the terrain (the terrain itself is flattened in terrain.js).
 // hash() is used for textures on purpose: it does not touch the seeded rand() stream the forest relies on.
@@ -102,26 +103,27 @@ export async function buildBridge(world){
   for(const z of [-13, 13]){                       // two rows of stalls, lines only
     for(let i = 0; i < 9; i++) box(0.12, 0.01, 5.6, M.white, PLAZA_X - 12.8 + i * 3.2, DECK_Y + 0.04, z);
   }
-  // one parked car (user-supplied Mercedes-Benz GLS 580, models/cars): scaled to a real 5.2 m length,
-  // long axis along the stall lines, centred in the stall between lines 3 and 4 of the north row
-  const carWalls = [];
-  try {
-    const gltf = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'models/cars/mercedes_gls_580.glb');
+  // one parked car (user-supplied Mercedes-Benz GLS 580; models/cars has the original and this lighter copy):
+  // scaled to a real 5.2 m length, centred in the stall between lines 3 and 4 of the north row.
+  // It loads in the background so it does not hold up the start.
+  const stallX = PLAZA_X - 12.8 + 3.5 * 3.2, stallZ = -13;
+  const carReady = loadModel('cars/mercedes_gls_580_lite.glb').then(gltf => {
     const car = gltf.scene;
     const raw = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
     if(raw.x > raw.z) car.rotation.y = Math.PI / 2;
-    const span = Math.max(raw.x, raw.z);
-    car.scale.setScalar(5.2 / span);
+    car.scale.setScalar(5.2 / Math.max(raw.x, raw.z));
     car.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(car), c = b.getCenter(new THREE.Vector3());
-    const stallX = PLAZA_X - 12.8 + 3.5 * 3.2, stallZ = -13;
     car.position.set(stallX - c.x, DECK_Y + 0.04 - b.min.y, stallZ - c.z);
-    car.traverse(o => { if(o.isMesh){ o.castShadow = o.receiveShadow = true; } });
-    group.add(car);
-    // a box that follows the real body: you can stand right against the doors, not inside the car
-    const half = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    carWalls.push({ x0: stallX - half.x - 0.4, x1: stallX + half.x + 0.4, z0: stallZ - half.z - 0.4, z1: stallZ + half.z + 0.4 });
-  } catch(err) { console.warn('car not loaded', err); }
+    car.traverse(o => { if(o.isMesh){ o.castShadow = o.receiveShadow = true; o.material.envMapIntensity = 0.9; } });
+    scene.add(car);
+    return car;
+  }).catch(err => { console.warn('car not loaded', err); });
+  // two boxes that follow the body (cabin and bonnet), so you can climb on the car but not into it
+  const carWalls = [
+    { x0: stallX - 0.98, x1: stallX + 0.98, z0: stallZ - 2.55, z1: stallZ + 2.55, y0: DECK_Y, y1: DECK_Y + 1.12 },
+    { x0: stallX - 0.80, x1: stallX + 0.80, z0: stallZ - 1.60, z1: stallZ + 1.60, y0: DECK_Y + 1.1, y1: DECK_Y + 1.80 },
+  ];
 
   for(const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
     lamp(PLAZA_X + sx * (PLAZA_HX - 1.5), sz * (PLAZA_HZ - 1.5));
@@ -178,14 +180,20 @@ export async function buildBridge(world){
     group.add(sign);
   }
 
-  // what the player can stand on (over water too) and what stops them
+  mergeStatic(group);
+
+  // solid parts for physics.js: decks are slabs with a top at y, walls are boxes
   return {
+    carReady,
     decks: [
-      { x0: X1 + 1.2, x1: X0, z0: -0.3, z1: 0.3, y: DECK_Y + 0.8 },   // median: a ledge you can jump onto
-      { x0: X1, x1: X0, z0: -(HALF_W - 0.4), z1: HALF_W - 0.4, y: DECK_Y },
+      { x0: X1 + 1.2, x1: X0, z0: -0.3, z1: 0.3, y: DECK_Y + 0.8, h: 0.8 },       // median: a ledge you can jump onto
+      { x0: X1, x1: X0, z0: -HALF_W, z1: HALF_W, y: DECK_Y, h: 0.5 },
+      { x0: PLAZA_X - PLAZA_HX, x1: PLAZA_X + PLAZA_HX, z0: -PLAZA_HZ, z1: PLAZA_HZ, y: DECK_Y + 0.03, h: 0.5 },
     ],
     walls: [
-      { x0: X1 - 1, x1: X1 + 1.6, z0: -HALF_W, z1: HALF_W },   // closed end
+      { x0: X1 - 1, x1: X1 + 1.2, z0: -HALF_W, z1: HALF_W, y0: DECK_Y, y1: DECK_Y + 1.1 },   // closed end: the barrier
+      { x0: X1 - 1.2, x1: X1 - 1, z0: -HALF_W, z1: HALF_W, y0: DECK_Y, y1: DECK_Y + 6 },
+      ...[-1, 1].map(s => ({ x0: X1, x1: X0, z0: s*(HALF_W - 0.2) - 0.06, z1: s*(HALF_W - 0.2) + 0.06, y0: DECK_Y, y1: DECK_Y + 1.1 })),
       ...carWalls,
     ],
   };

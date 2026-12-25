@@ -1,325 +1,223 @@
 import * as THREE from 'three';
-import * as CFG from './config.js';
-import { vnoise, L } from './noise.js';
-import { getHeight, beachMask } from './terrain.js';
-import { Y } from './geom.js';
+import { CAMP, SEA_Y } from './config.js';
+import { vnoise } from './noise.js';
+import { beachMask, getHeight, groundHeight, groundNormal } from './terrain.js';
+import { U } from './shared.js';
+import { createQuality, settings } from './quality.js';
+import { A, setAudioEnv, sfx, startAudio, updateRainGain } from './audio.js';
 import { createMap } from './map.js';
-import { A, startAudio, setAudioEnv, updateRainGain } from './audio.js';
+import { createInput } from './controls.js';
+import { createUI } from './ui.js';
 import { buildSky } from './sky.js';
 import { buildTextures } from './textures.js';
 import { buildEnvironment } from './environment.js';
+import { buildWater } from './water.js';
 import { buildBridge } from './bridge.js';
-import { buildVegetation } from './vegetation.js';
+import { buildTrees } from './trees.js';
+import { buildGrass } from './grass.js';
+import { buildScatter } from './scatter.js';
 import { buildCamp } from './camp.js';
-// import { buildSculpture } from './sculpture.js';   // hidden for now: Lisa replaced the statue
 import { buildCreatures } from './creatures.js';
+import { buildFx } from './fx.js';
 import { buildWeather } from './weather.js';
-import { buildControls } from './controls.js';
+import { buildPhysics } from './physics.js';
+import { buildProps } from './props.js';
+import { buildAvatar } from './avatar.js';
 import { buildPlayer } from './player.js';
-import { buildWalker } from './walker.js';
-const { CAMP, FIREFLY_COUNT, SNOW_COUNT, RAIN, RX, LEN } = CFG;
+import './styles.css';
 
-// ================= mount =================
-const host = document.getElementById('forest');
-const root = document.getElementById('rf-root');
-if (host) { host.appendChild(root); root.classList.add('rf-embed'); }
+const host = document.getElementById('forest'), root = document.getElementById('root');
+if(host){ host.appendChild(root); root.classList.add('embed'); }
 
 async function boot(report){
-await report('Renderer');
+  await report('Renderer');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.domElement.className = 'gl';
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.28;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.info.autoReset = false;                 // shadow and main pass are counted together
+  root.prepend(renderer.domElement);
 
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xb4d0df, 0.005);
+  const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.08, 900);
+  camera.rotation.order = 'YXZ';
+  const hemi = new THREE.HemisphereLight(0xcfe0d6, 0x4a4a30, 1.5);
+  const sun = new THREE.DirectionalLight(0xfff4df, 3);
+  const campLight = new THREE.PointLight(0xff8a3a, 20, 22, 1.7);
+  campLight.position.set(CAMP.x, groundHeight(CAMP.x, CAMP.z) + 1.0, CAMP.z);
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
+  scene.add(hemi, sun, sun.target, campLight);
 
-// ================= renderer / scene =================
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.domElement.classList.add('rf-gl');
-root.insertBefore(renderer.domElement, root.firstChild);
-
-const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9fb4ad, 0.0065);
-
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1200);
-camera.rotation.order = 'YXZ';
-
-function resize(){
-  const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-  renderer.setSize(w, h, false);
-  renderer.domElement.style.width = w + 'px';
-  renderer.domElement.style.height = h + 'px';
-  camera.aspect = w / h;
-  camera.fov = camera.aspect < 1 ? 74 : 60;
-  camera.updateProjectionMatrix();
-}
-new ResizeObserver(resize).observe(root);
-resize();
-
-const hemi = new THREE.HemisphereLight(0xcfe0d6, 0x3a3a24, 0.95);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff4df, 0.9);
-scene.add(sun);
-
-// campfire light
-const campLight = new THREE.PointLight(0xff8a3a, 1.5, 18, 1.4);
-campLight.position.set(CAMP.x, getHeight(CAMP.x, CAMP.z) + 1.0, CAMP.z);
-scene.add(campLight);
-
+  const quality = createQuality(renderer);
   const world = {
-    report, renderer, scene, camera, sun, hemi, campLight, resize, root, host,
-    entered: false, rainLevel: 0, weatherKey: 'clear', timeKey: 'noon', splashAcc: 0,
-    jumpQueued: false, touchCrouch: false, yaw: 0, pitch: 0, seaT: 0, frameNo: 0,
-    rainCount: 0
+    report, renderer, scene, camera, campLight, root, quality,
+    entered: false, paused: false, frozen: false, rainLevel: 0, weatherKey: 'clear', cycle: settings.cycle, yaw: 0, pitch: 0, aspect: 1,
   };
-  Object.assign(world, await buildSky(world));
-  Object.assign(world, await buildTextures(world));
-  Object.assign(world, await buildEnvironment(world));
-  Object.assign(world, await buildBridge(world));
-  Object.assign(world, await buildVegetation(world));
-  Object.assign(world, await buildCamp(world));
-  // Object.assign(world, await buildSculpture(world));
-  Object.assign(world, await buildCreatures(world));
-  Object.assign(world, await buildWeather(world));
-  // sound block: reads the weather state from world
-await report('Sound');
-// audio state and Web Audio helpers live in audio.js
-setAudioEnv({ rain: () => world.rainLevel, weather: () => world.weatherKey, wind: () => world.cur.wind, day: () => world.cur.day });
+  let W = 1, H = 1;
+  function resize(){
+    W = root.clientWidth || innerWidth; H = root.clientHeight || innerHeight;
+    renderer.setSize(W, H, false);
+    camera.aspect = world.aspect = W/H; camera.updateProjectionMatrix();
+  }
+  quality.onResize = () => {};
+  quality.apply(); resize();
+  new ResizeObserver(resize).observe(root);
 
-  Object.assign(world, await buildControls(world));
+  world.input = createInput(world);
+  for(const build of [buildSky, buildTextures, buildEnvironment, buildWater, buildBridge, buildTrees, buildScatter, buildCamp, buildGrass, buildCreatures, buildFx, buildWeather, buildPhysics, buildProps, buildAvatar])
+    Object.assign(world, await build(world));
+  world.ui = createUI(world);
   Object.assign(world, await buildPlayer(world));
-  Object.assign(world, await buildWalker(world));
-  const { EMBERS, TENT2, birds, butterflies, clock, cur, emberData, emberGeo, emberPos, fireflyBase, fireflyGeo, fireflyMat, fireflyPos, flames, forestTrees, fwd, glow, kindBases, lockPointer, people, player, rain, rainGeo, rainPos, rs, rx, ry, rz, seaBase, seaGeo, shaftU, shafts, sky, skyU, snowGeo, snowMat, snowPos, startEl, tgt, toggleMenu, updatePlayer, updateSplashes, waterTex, windAmt, windUniform } = world;
-await report('Minimap');
-// mini map + big map live in map.js
-const map = world.map = createMap({ getHeight, beachMask, vnoise, forestTrees, TENT2, people, player, getYaw: () => world.yaw, getEntered: () => world.entered, lockPointer });
+  const { avatar, clock24, cur, fx, input, phys, player, sky, skyU, ui, waterU } = world;
+  setAudioEnv({ rain: () => world.rainLevel, weather: () => world.weatherKey, wind: () => cur.wind, day: () => cur.day });
+  await report('Map');
+  const map = world.map = createMap({ getHeight, beachMask, vnoise, forestTrees: world.forestTrees, TENT2: world.TENT2, people: world.people, player,
+    getYaw: () => world.yaw, getEntered: () => world.entered, lockPointer: () => input.lock(), getMushrooms: () => world.mushrooms });
 
-await report('Starting');
-// ================= animation =================
-const flameTmp = new THREE.Vector3();
-function animate(){
-  requestAnimationFrame(animate);
-  if((world.frameNo++ % 3) === 0){ map.drawNav(); map.updateNavText(); if(map.isOpen()) map.drawBig(); }
-  const rawDt = clock.getDelta();
-  // frozen while the pause menu or the big map is open: time, rain, sea and movement stop
-  const frozen = !!world.paused || map.isOpen();
-  if(frozen !== world.wasFrozen){ world.wasFrozen = frozen; if(A.ac){ frozen ? A.ac.suspend?.() : A.ac.resume?.(); } }
-  const dt = frozen ? 0 : Math.min(rawDt, 0.05);
-  world.seaT += dt;
-  windUniform.value = world.seaT;
-  for(const b of kindBases) b.update(world.seaT);
+  // without real shadows a soft disc keeps the player on the ground
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ map: world.glowTex, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  const bn = new THREE.Vector3(); scene.add(blob);
 
-  // smooth transitions between weather and time
-  const k = Math.min(1, dt * 1.2);
-  cur.top.lerp(tgt.top, k); cur.hor.lerp(tgt.hor, k); cur.sun.lerp(tgt.sun, k); cur.fog.lerp(tgt.fog, k);
-  cur.dir.lerp(tgt.dir, k).normalize();
-  cur.sunI = L(cur.sunI, tgt.sunI, k); cur.amb = L(cur.amb, tgt.amb, k); cur.day = L(cur.day, tgt.day, k);
-  cur.cover = L(cur.cover, tgt.cover, k); cur.fogD = L(cur.fogD, tgt.fogD, k);
-  cur.wind = L(cur.wind, tgt.wind, k); cur.snow = L(cur.snow, tgt.snow, k);
-  windAmt.value = cur.wind;
-
-  updateRainGain();
-  if(!map.isOpen()) updatePlayer(dt);
-  world.updateWalker(dt, player);
-  camera.position.set(player.x, player.feet + player.eye, player.z);
-  camera.rotation.set(world.pitch, world.yaw, 0);
-
-  // sky, sun, fog
-  skyU.uTop.value.copy(cur.top);
-  skyU.uHor.value.copy(cur.hor);
-  skyU.uSunCol.value.copy(cur.sun);
-  skyU.uSunI.value = cur.sunI * (1 - 0.45*cur.cover);
-  skyU.uSunDir.value.copy(cur.dir);
-  skyU.uCover.value = cur.cover;
-  skyU.uTime.value = world.seaT;
-  skyU.uFlash.value = A.flash;
-  sky.position.copy(camera.position);
-
-  sun.color.copy(cur.sun);
-  sun.intensity = cur.sunI * (1 - 0.5*cur.cover);
-  sun.position.copy(cur.dir).multiplyScalar(100);
-  hemi.color.copy(cur.top).lerp(cur.hor, 0.3);
-  hemi.intensity = cur.amb * (1 - 0.3*cur.cover) + A.flash*1.2;
-  scene.fog.color.copy(cur.fog);
-  scene.fog.density = cur.fogD;
-
-  // light shafts through the trees
-  // (light shafts were removed; the shafts array is empty)
-
-  // campfire
-  const flick = 0.85 + 0.15*Math.sin(world.seaT*17) + 0.1*Math.sin(world.seaT*31.3);
-  campLight.intensity = (1.4 + 0.5*flick) * (1 + (1 - cur.day)*1.6) * (A.fireOn ? 1 : 0.3);
-  glow.material.opacity = (0.6 + 0.3*flick) * (A.fireOn ? 1 : 0.3);
-  for(const f of flames){
-    const s = 0.75 + 0.45*(0.5 + 0.5*Math.sin(world.seaT*(6+f.ph) + f.ph));
-    f.cone.scale.set(1, s, 1);
-    f.cone.position.y = f.base*0.5 + (s-1)*0.2;
+  function applyQuality(Q){
+    renderer.shadowMap.enabled = Q.shadow > 0; sun.castShadow = Q.shadow > 0;
+    if(Q.shadow && sun.shadow.mapSize.x !== Q.shadow){ sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    const c = sun.shadow.camera, r = Q.shadowR || 10;
+    c.left = c.bottom = -r; c.right = c.top = r; c.near = 1; c.far = 190; c.updateProjectionMatrix();
+    U.uGrassDist.value = Q.grassDist;
+    world.setDetail(Q.detail);
   }
-  for(let i=0;i<EMBERS;i++){
-    const e = emberData[i];
-    e.y += dt * e.s * 0.9;
-    if(e.y > 4){ e.y = 0; e.x = (Math.random()-0.5)*0.4; e.z = (Math.random()-0.5)*0.4; }
-    emberPos[i*3] = e.x + Math.sin(world.seaT*2 + i)*0.1;
-    emberPos[i*3+1] = e.y;
-    emberPos[i*3+2] = e.z;
-  }
-  emberGeo.attributes.position.needsUpdate = true;
+  quality.listeners.push(applyQuality); applyQuality(quality.p);
 
-  // people glance at the player: each one reacts after a random delay, at their own speed
-  for(const p of people){
-    const wx = p.group.position.x, wz = p.group.position.z;
-    const near = Math.hypot(player.x - wx, player.z - wz) < 9;
-    if(near && !p.near) p.wait = 0.4 + Math.random()*2.2;
-    if(near) p.wait -= dt;
-    p.near = near;
-    const want = (near && p.wait <= 0) ? 1 : 0;
-    p.lookK += (want - p.lookK) * Math.min(1, dt * p.speed);
-    if(p.lookK > 0.01){
-      const ang = Math.atan2(player.x - wx, player.z - wz);
-      const fwd = new THREE.Vector3(0,0,1).applyQuaternion(p.group.quaternion);
-      let local = ang - Math.atan2(fwd.x, fwd.z);
-      local = Math.atan2(Math.sin(local), Math.cos(local));
-      p.head.rotation.y = THREE.MathUtils.clamp(local, -1.6, 1.6) * p.lookK;
-      p.head.rotation.x = -0.1 * p.lookK;
-    } else {
-      p.head.rotation.y *= 0.9;
-      p.head.rotation.x *= 0.9;
+  // ================= frame =================
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), look = new THREE.Matrix4(), v = new THREE.Vector3(), sx = new THREE.Vector3(), sy = new THREE.Vector3();
+  const titleP = new THREE.Vector3(), titleQ = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const moon = new THREE.Color(0x6f8fc8);
+  let t = 0, n = 0, last = performance.now(), fly = 0, wasFrozen = false;
+
+  function titleCamera(k){                         // a slow circle around the camp
+    const a = k*0.05 + 2.2, r = 8.6 + Math.sin(k*0.11)*0.9;
+    titleP.set(CAMP.x + Math.cos(a)*r, 0, CAMP.z + Math.sin(a)*r);
+    titleP.y = groundHeight(titleP.x, titleP.z) + 1.75 + Math.sin(k*0.13)*0.35;
+    v.set(CAMP.x - Math.sin(a)*2.4, groundHeight(CAMP.x, CAMP.z) + 1.55, CAMP.z + Math.cos(a)*2.4);
+    titleQ.setFromRotationMatrix(look.lookAt(titleP, v, up));
+  }
+  // the shadow box follows the player in whole-texel steps, so shadow edges do not crawl
+  function placeSun(focus, Q){
+    sun.target.position.copy(focus);
+    if(Q.shadow){
+      const texel = 2*Q.shadowR/Q.shadow;
+      sx.crossVectors(up, cur.dir).normalize(); sy.crossVectors(cur.dir, sx);
+      const a = focus.dot(sx), b = focus.dot(sy);
+      sun.target.position.addScaledVector(sx, Math.round(a/texel)*texel - a).addScaledVector(sy, Math.round(b/texel)*texel - b);
     }
+    sun.position.copy(sun.target.position).addScaledVector(cur.dir, 95);
+    sun.target.updateMatrixWorld();
   }
 
-
-  // birds
-  for(const b of birds){
-    const th = world.seaT*b.sp + b.ph;
-    const x = b.cx + Math.cos(th)*b.r, z = b.cz + Math.sin(th)*b.r;
-    const y = b.h + Math.sin(world.seaT*0.7 + b.ph)*2;
-    const dx = -Math.sin(th)*b.r*b.sp, dz = Math.cos(th)*b.r*b.sp;
-    b.g.position.set(x, y, z);
-    b.g.rotation.set(0, Math.atan2(dx, dz), 0);
-    const flap = Math.sin(world.seaT*14 + b.ph)*0.7;
-    b.wl.rotation.z = flap;
-    b.wr.rotation.z = flap;
-    b.g.visible = cur.day > 0.15 || cur.snow > 0.5;
+  function frame(now){
+    requestAnimationFrame(frame);
+    const raw = Math.min((now - last)/1000, 1); last = now;
+    if(document.hidden) return;
+    const frozen = world.frozen = world.entered && (world.paused || map.isOpen());
+    if(frozen !== wasFrozen){ wasFrozen = frozen; if(frozen) A.ac?.suspend?.(); else A.ac?.resume?.(); }
+    tick(frozen ? 0 : Math.min(raw, 0.1), raw);
   }
-
-  // butterflies (daytime)
-  const bfVisible = cur.day > 0.4 && world.weatherKey !== 'storm' && world.weatherKey !== 'rain';
-  for(const b of butterflies){
-    b.m.visible = bfVisible;
-    if(!bfVisible) continue;
-    const t = world.seaT*b.s + b.ph;
-    b.m.position.set(b.bx + Math.sin(t)*2.5, b.by + 1.1 + Math.sin(t*1.9)*0.5, b.bz + Math.cos(t*0.8)*2.5);
-    b.m.rotation.y = t;
-    b.m.scale.x = 0.2 + Math.abs(Math.sin(world.seaT*25 + b.ph))*0.8;
-  }
-
-  // fireflies (night)
-  const nightAmt = Math.max(0, Math.min(1, (0.5 - cur.day)*2.5));
-  fireflyMat.opacity = nightAmt * 0.9;
-  if(nightAmt > 0.01){
-    for(let i=0;i<FIREFLY_COUNT;i++){
-      const f = fireflyBase[i];
-      fireflyPos[i*3]   = f.bx + Math.sin(world.seaT*0.7 + f.ph)*2;
-      fireflyPos[i*3+1] = f.by + Math.sin(world.seaT*1.3 + f.ph*2)*0.8;
-      fireflyPos[i*3+2] = f.bz + Math.cos(world.seaT*0.5 + f.ph)*2;
+  function tick(dt, raw = dt){
+    t += dt; n++;
+    const Q = quality.p, height = renderer.domElement.height;
+    U.uTime.value = t; U.uWind.value = cur.wind;
+    if(dt > 0){
+      world.updateWeather(dt, height);
+      phys.step(dt, world.playerStep);
+      world.playerFrame(dt, t);
+      updateRainGain();
     }
-    fireflyGeo.attributes.position.needsUpdate = true;
-  }
-
-  // rain (count follows slider, hidden in snow)
-  const wantRain = Math.floor(RAIN * world.rainLevel * (1 - cur.snow));
-  if(wantRain !== world.rainCount){ world.rainCount = wantRain; rainGeo.setDrawRange(0, world.rainCount*2); }
-  for(let i=0;i<RAIN;i++){
-    ry[i] -= rs[i] * dt;
-    if(ry[i] < camera.position.y - 12) ry[i] += 40;
-    let dx = rx[i] - camera.position.x; dx = ((dx + RX) % (2*RX) + 2*RX) % (2*RX) - RX; rx[i] = camera.position.x + dx;
-    let dz = rz[i] - camera.position.z; dz = ((dz + RX) % (2*RX) + 2*RX) % (2*RX) - RX; rz[i] = camera.position.z + dz;
-    const o = i*6;
-    rainPos[o]=rx[i]; rainPos[o+1]=ry[i]; rainPos[o+2]=rz[i];
-    rainPos[o+3]=rx[i]+0.25*LEN; rainPos[o+4]=ry[i]-LEN; rainPos[o+5]=rz[i];
-  }
-  rainGeo.attributes.position.needsUpdate = true;
-  rainGeo.attributes.position.updateRange;
-
-  // snow
-  snowMat.opacity = cur.snow * 0.9;
-  if(cur.snow > 0.02){
-    for(let i=0;i<SNOW_COUNT;i++){
-      snowPos[i*3+1] -= dt * (1.2 + (i%5)*0.12);
-      snowPos[i*3]   += dt * cur.wind * 0.8;
-      if(snowPos[i*3+1] < 0){ snowPos[i*3+1] += 30; snowPos[i*3] = (Math.random()-0.5)*90 + camera.position.x; }
+    if(!world.entered || fly < 1){                 // title view, and the flight from it to the player
+      titleCamera(world.titleT = (world.titleT || 0) + (dt || 0));
+      if(world.entered) fly = Math.min(1, fly + dt/2.3);
+      const k = world.entered ? fly*fly*fly*(fly*(fly*6 - 15) + 10) : 0;
+      camera.position.lerpVectors(titleP, v.copy(camera.position), k); camera.quaternion.slerpQuaternions(titleQ, camera.quaternion.clone(), k);
+      avatar.model.visible = true;
     }
-    snowGeo.attributes.position.needsUpdate = true;
+    if(!world.entered && Math.abs(camera.fov - 52) > 0.1){ camera.fov = 52; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+
+    // ---------- sky, light, fog ----------
+    skyU.uTop.value.copy(cur.top); skyU.uHor.value.copy(cur.hor); skyU.uSunCol.value.copy(cur.sun);
+    skyU.uSunI.value = cur.sunI*(1 - 0.5*cur.cover*cur.cover); skyU.uSunDir.value.copy(cur.dir); skyU.uCover.value = cur.cover;
+    skyU.uTime.value = t; skyU.uFlash.value = A.flash; skyU.uDay.value = cur.day;
+    sky.position.copy(camera.position);
+    const over = THREE.MathUtils.smoothstep(cur.cover, 0.45, 0.95);
+    sun.color.copy(cur.sun); sun.intensity = cur.sunI*3.5*(1 - 0.80*over);
+    hemi.color.copy(cur.top).lerp(cur.hor, 0.45).lerp(sun.color, 0.12); hemi.color.lerp(moon, 0.75*(1 - cur.day)); hemi.intensity = 0.85*(1 - cur.day) + cur.amb*3.1*(1 - 0.15*over) + A.flash*2.5;
+    hemi.groundColor.setRGB(0.16, 0.17, 0.09).multiplyScalar(0.4 + cur.day);
+    scene.fog.color.copy(cur.fog); scene.fog.density = cur.fogD;
+    waterU.uFog.value.copy(cur.fog); waterU.uFogD.value = cur.fogD; waterU.uAmb.value = 0.25 + 0.75*cur.amb; waterU.uRain.value = world.rainLevel;
+    U.uSunCol.value.copy(cur.sun).multiplyScalar(cur.sunI*(1 - 0.85*over));
+    U.uSunDirV.value.copy(cur.dir).transformDirection(camera.matrixWorldInverse);
+
+    // ---------- nature ----------
+    const focus = v.set(player.x, player.feet, player.z).clone(), P = U.uPush.value;
+    if(!world.entered) focus.set(CAMP.x, groundHeight(CAMP.x, CAMP.z), CAMP.z);
+    blob.visible = !Q.shadow && !player.swimming && player.grounded;
+    if(blob.visible){ blob.position.set(player.x, player.feet + 0.03, player.z); blob.quaternion.setFromUnitVectors(up, groundNormal(player.x, player.z, bn)); }
+    P[0].set(player.x, player.feet, player.z, player.crouching ? 0.95 : 0.75);
+    const mv = phys.dynamics.map(d => [Math.hypot(d.mesh.position.x - focus.x, d.mesh.position.z - focus.z), d]).sort((a, b) => a[0] - b[0]);
+    for(let i = 1; i < 4; i++){ const d = mv[i-1]?.[1]; if(d) P[i].set(d.mesh.position.x, d.mesh.position.y - d.r, d.mesh.position.z, d.r + 0.35); }
+    frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    world.updateTrees(frustum, camera.position, focus, Q);
+    world.updateScatter(frustum, camera.position, focus, Q);
+    world.updateGrass(frustum, camera.position, Q);
+    if(dt > 0){
+      world.updateCamp(dt, t, cur.day, A.fireOn, player);
+      world.updateCreatures(t, cur.day, world.weatherKey, A.birdsOn);
+      for(const h of phys.hits.splice(0)){
+        const d = Math.hypot(h.x - player.x, h.z - player.z);
+        if(h.kind === 'splash'){ sfx.splash(h.force/(1 + d*0.12)); fx.splash(h.x, SEA_Y, h.z, h.force); } else sfx.thud(h.kind, h.force, d);
+      }
+    }
+    fx.ambient(cur.day, U.uWet.value, cur.snow);
+    fx.update(dt, Math.min(1, cur.day + 0.15), height);
+    if(A.flash > 0) A.flash = Math.max(0, A.flash - dt*2.2);
+
+    // ---------- draw ----------
+    if(Q.shadow && n % Q.shadowEvery === 0){ placeSun(focus, Q); renderer.shadowMap.needsUpdate = true; } else if(!Q.shadow) placeSun(focus, Q);
+    renderer.info.reset();
+    renderer.render(scene, camera);
+    if(world.entered){
+      ui.frame(raw, player);
+      if(n % 4 === 0){ map.drawNav(); map.updateNavText(); }
+      if(map.isOpen() && n % 4 === 2) map.drawBig();
+    }
+    if(!world.frozen) quality.tick(raw);
   }
 
-  // sea waves + water detail
-  const sp = seaGeo.attributes.position;
-  for(let i=0;i<sp.count;i++){
-    const x = seaBase[i*3], z = seaBase[i*3+2];
-    sp.setY(i, Math.sin(x*0.045 + world.seaT*0.9)*0.12 + Math.sin(z*0.06 - world.seaT*1.2)*0.10);
-  }
-  sp.needsUpdate = true;
-  seaGeo.computeVertexNormals();
-  waterTex.offset.set(world.seaT*0.012, world.seaT*0.008);
-
-  updateSplashes(dt);
-
-  if(A.flash > 0) A.flash = Math.max(0, A.flash - dt*2.2);
-
-  renderer.render(scene, camera);
-}
-animate();
-toggleMenu(false);
-
-  return {
-    enter(){ startAudio(); world.entered = true; startEl.classList.add('rf-hidden'); lockPointer(); }
-  };
+  world.enter = () => { startAudio(); A.ac?.resume?.(); world.entered = true; fly = 0; ui.enter(); input.clear(); input.lock(); };
+  world.leave = () => { world.entered = false; if(document.pointerLockElement) document.exitPointerLock(); ui.leave(); };
+  await report('Shaders');
+  tick(0.016);                                     // compile everything behind the loading screen
+  last = performance.now();
+  requestAnimationFrame(frame);
+  world.tick = tick; world.THREE = THREE; world.clock24 = clock24;
+  if(import.meta.env.DEV) window.__forest = world;
+  return world;
 }
 
-// ================= loading screen + entry (the scene is built step by step, so the bar moves) =================
-const STEP_TOTAL = 24;
-const loadEl = document.getElementById('rf-load');
-const barEl = document.getElementById('rf-bar-fill');
-const stepEl = document.getElementById('rf-step');
-const tipEl = document.getElementById('rf-tip');
-const enterBtn = document.getElementById('rf-enter');
-const subEl = document.getElementById('rf-sub');
-const TIPS = [
-  'Click to lock the mouse, Esc opens the menu',
-  'W A S D to walk, Shift to run, Space to jump',
-  'Walk up to the people: they will turn to look at you',
-  'Logs and benches can be stepped on and jumped over',
-  'Try Storm or Snow from the menu',
-];
-let done = 0, booting = false, api = null;
-function report(label){
-  done++;
-  barEl.style.width = Math.round(done / STEP_TOTAL * 100) + '%';
-  stepEl.textContent = label + '…';
-  return new Promise(r => setTimeout(r, 30));     // give the browser a frame to paint
-}
-let tipIdx = 0, tipTimer = 0;
-function startTips(){
-  tipEl.textContent = TIPS[0];
-  tipTimer = setInterval(() => {
-    tipEl.classList.add('rf-fade');
-    setTimeout(() => { tipIdx = (tipIdx + 1) % TIPS.length; tipEl.textContent = TIPS[tipIdx]; tipEl.classList.remove('rf-fade'); }, 350);
-  }, 2800);
-}
-enterBtn.addEventListener('click', async () => {
-  if(api){ api.enter(); return; }
-  if(booting) return;
-  booting = true;
-  enterBtn.disabled = true; enterBtn.textContent = 'Loading…';
-  subEl.hidden = true; loadEl.hidden = false; startTips();
+// ================= title and loading =================
+const STEPS = 23, bar = document.getElementById('bar'), stepEl = document.getElementById('step'), btn = document.getElementById('enter');
+let done = 0, world = null;
+const report = label => { done++; bar.style.transform = `scaleX(${Math.min(1, done/STEPS)})`; stepEl.textContent = label; return new Promise(r => setTimeout(r, 0)); };
+async function start(){
+  btn.disabled = true; btn.textContent = 'Loading';
   try {
-    api = await boot(report);
-    barEl.style.width = '100%';
-    stepEl.textContent = 'Ready';
-    clearInterval(tipTimer);
-    enterBtn.textContent = 'Enter the forest';
+    world = await boot(report);
+    bar.style.transform = 'scaleX(1)'; root.classList.add('ready'); btn.disabled = false; btn.textContent = 'Enter the forest'; btn.focus({ preventScroll: true });
   } catch(err) {
-    console.error(err);
-    stepEl.textContent = 'Could not load: ' + err.message;
-    clearInterval(tipTimer);
-    booting = false; enterBtn.disabled = false; enterBtn.textContent = 'Try again';
-    return;
+    console.error(err); stepEl.textContent = 'Could not load: ' + err.message; btn.disabled = false; btn.textContent = 'Reload';
   }
-  enterBtn.disabled = false;
-}, false);
+}
+btn.addEventListener('click', () => world ? world.enter() : location.reload());
+start();

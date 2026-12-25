@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SEA_Y, ISLAND_R, SHORE_START, FLOOR, FLAT_H, CAMP, BEACH_ANGLE, BEACH_HALF, BEACH_D, BRIDGE } from './config.js';
-import { fbm, smooth } from './noise.js';
+import { fbm, smooth, vnoise } from './noise.js';
 
 export const PATH_X = z => 18*Math.sin(z*0.025);   // winding path through the forest
 
@@ -40,15 +40,43 @@ export function inBridgeZone(x,z){
 }
 
 // height of the rendered ground: the terrain mesh is a grid of flat triangles, so between
-// vertices it differs from getHeight(). Same split as THREE.PlaneGeometry.
+// vertices it differs from getHeight(). Same split as THREE.PlaneGeometry (and as the physics heightfield).
 export const TERRAIN_SIZE = 420, TERRAIN_SEG = 260;
+export const CELL = TERRAIN_SIZE / TERRAIN_SEG, HALF = TERRAIN_SIZE / 2, GRID = TERRAIN_SEG + 1;
+export const heights = new Float32Array(GRID * GRID);      // row = z, column = x
+for(let iz = 0; iz < GRID; iz++) for(let ix = 0; ix < GRID; ix++) heights[iz*GRID + ix] = getHeight(ix*CELL - HALF, iz*CELL - HALF);
+
+const clampI = i => i < 0 ? 0 : i > TERRAIN_SEG - 1 ? TERRAIN_SEG - 1 : i;
 export function groundHeight(x,z){
-  const s = TERRAIN_SIZE / TERRAIN_SEG, half = TERRAIN_SIZE / 2;
-  const ix = Math.floor((x + half) / s), iz = Math.floor((z + half) / s);
-  const x0 = ix*s - half, z0 = iz*s - half;
-  const u = (x - x0) / s, v = (z - z0) / s;
-  const b = getHeight(x0, z0 + s), d = getHeight(x0 + s, z0);
-  if(u + v <= 1){ const a = getHeight(x0, z0); return a + (d - a)*u + (b - a)*v; }
-  const c = getHeight(x0 + s, z0 + s);
+  const gx = (x + HALF) / CELL, gz = (z + HALF) / CELL;
+  const ix = clampI(Math.floor(gx)), iz = clampI(Math.floor(gz));
+  const u = gx - ix, v = gz - iz, k = iz*GRID + ix;
+  const b = heights[k + GRID], d = heights[k + 1];
+  if(u + v <= 1){ const a = heights[k]; return a + (d - a)*u + (b - a)*v; }
+  const c = heights[k + GRID + 1];
   return c + (b - c)*(1 - u) + (d - c)*(1 - v);
+}
+export function groundNormal(x, z, out){
+  const e = 0.8;
+  return out.set(groundHeight(x-e,z) - groundHeight(x+e,z), 2*e, groundHeight(x,z-e) - groundHeight(x,z+e)).normalize();
+}
+
+// 0..1 bare earth: the path, worn ground at the camp, and natural patches between the grass.
+// The terrain texture and the grass placement both read it, so blades never stand on a dirt patch.
+export function dirtMask(x,z){
+  const wob = (vnoise(x*0.7, z*0.7) - 0.5) * 1.1;
+  const path = 1 - smooth(0.9, 2.3, Math.abs(x - PATH_X(z)) + wob);
+  const camp = 1 - smooth(3.4, 6.2, Math.hypot(x - CAMP.x, z - CAMP.z) + wob*1.5);
+  const patch = smooth(0.61, 0.70, fbm(x*0.06 + 20, z*0.06 + 20));
+  return Math.max(path, camp, patch);
+}
+
+// 0..1: open glades where trees stay away, so there is meadow to look across
+export const gladeMask = (x,z) => Math.max(smooth(0.50, 0.60, vnoise(x*0.022 + 7, z*0.022 + 3)), 1 - smooth(20, 30, Math.hypot(x - 4, z + 2)));
+
+export function surfaceAt(x,z,feet){                       // what the feet touch, for sounds and dust
+  if(feet < SEA_Y + 0.12) return 'water';
+  if(inBridgeZone(x,z) && feet > BRIDGE.DECK_Y - 0.4 && Math.abs(feet - BRIDGE.DECK_Y) < 1.2) return 'stone';
+  if(inBeach(x,z)) return 'sand';
+  return dirtMask(x,z) > 0.5 ? 'dirt' : 'grass';
 }

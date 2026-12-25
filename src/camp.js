@@ -1,14 +1,14 @@
 import * as CFG from './config.js';
 const { CAMP, TENT } = CFG;
 import * as THREE from 'three';
-import { V, limb } from './geom.js';
+import { V, limb, mergeStatic } from './geom.js';
 import { buildPeople } from './people.js';
-import { getHeight } from './terrain.js';
+import { groundHeight as getHeight } from './terrain.js';
 import { rand } from './noise.js';
 
 // camp: built from main.js in order; state comes in on `world`, exports go back on it
 export async function buildCamp(world){
-  const { glowTex, makeTex, obstacles, report, scene, trunkMat } = world;
+  const { camera, glowTex, makeTex, obstacles, report, scene, trunkMat } = world;
   await report('Campsite & people');
   // ================= campsite: fire, tent, people =================
   const campH = getHeight(CAMP.x, CAMP.z);
@@ -28,17 +28,31 @@ export async function buildCamp(world){
   const fireGroup = new THREE.Group();
   fireGroup.position.set(CAMP.x, campH + 0.15, CAMP.z);
   scene.add(fireGroup);
-  const flameOuter = new THREE.MeshBasicMaterial({ color:0xff7a22, transparent:true, opacity:0.7, blending:THREE.AdditiveBlending, depthWrite:false });
-  const flameInner = new THREE.MeshBasicMaterial({ color:0xffe08a, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false });
-  const flames = [];
-  for(let i=0;i<10;i++){
-    const inner = i % 2 === 0;
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(inner?0.12:0.2, inner?0.6:0.9, 6), inner ? flameInner : flameOuter);
-    const a = rand()*Math.PI*2, r = rand()*0.22;
-    cone.position.set(Math.cos(a)*r, (inner?0.3:0.4), Math.sin(a)*r);
-    fireGroup.add(cone);
-    flames.push({ cone, base: inner?0.6:0.9, ph: rand()*10 });
-  }
+  // flame: one upright card that turns to the camera, shaped by rising noise in the shader
+  const flameU = { uTime: { value: 0 }, uOn: { value: 1 } };
+  const flame = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.3).translate(0, 1.05, 0), new THREE.ShaderMaterial({
+    uniforms: flameU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv;
+      vec3 c = (modelMatrix * vec4(0.0,0.0,0.0,1.0)).xyz; vec3 f = cameraPosition - c; f.y = 0.0; f = normalize(f);
+      vec3 w = c + vec3(f.z,0.0,-f.x) * position.x + vec3(0.0,position.y,0.0) + f * 0.25;
+      gl_Position = projectionMatrix * viewMatrix * vec4(w,1.0); }`,
+    fragmentShader: `uniform float uTime, uOn; varying vec2 vUv;
+      float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+      float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      float fbm(vec2 p){ return n(p)*0.55+n(p*2.1+3.0)*0.3+n(p*4.3+7.0)*0.15; }
+      void main(){
+        vec2 p = vec2(vUv.x*2.0-1.0, vUv.y); float y = p.y;
+        p.x += (fbm(vec2(p.x*1.6, y*2.0 - uTime*1.7)) - 0.5) * y * 1.3;
+        float w = mix(0.62, 0.06, pow(y, 0.75)) * (0.8 + 0.4*n(vec2(uTime*2.3, 1.0)));
+        float body = 1.0 - smoothstep(w*0.25, w, abs(p.x));
+        float t = fbm(vec2(p.x*3.2, y*2.6 - uTime*2.6));
+        float f = clamp(body*1.5 - y*1.15 + (t-0.5)*1.5*(0.35+y), 0.0, 1.0) * smoothstep(0.0, 0.07, y);
+        vec3 c = mix(vec3(0.85,0.13,0.01), vec3(1.0,0.52,0.08), smoothstep(0.1,0.55,f)); c = mix(c, vec3(1.0,0.90,0.55), smoothstep(0.55,1.0,f));
+        gl_FragColor = vec4(c * f * 1.25 * uOn, 1.0);
+      }`
+  }));
+  flame.frustumCulled = false; flame.renderOrder = 2;
+  fireGroup.add(flame);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTex, color: 0xff9a4a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85
   }));
@@ -165,10 +179,42 @@ export async function buildCamp(world){
   tent2.position.set(TENT2.x, footprintY(TENT2.x, TENT2.z) - 0.03, TENT2.z);
   tent2.lookAt(CAMP.x, tent2.position.y, CAMP.z);
   scene.add(tent2);
-  obstacles.push({ x: TENT2.x, z: TENT2.z, r: 1.9 });
+  obstacles.push({ x: TENT2.x, z: TENT2.z, r: 1.9, h: 2.6 });
 
   // campsite people and benches live in people.js
-  const { people, BENCH_TOP, BENCH2_TOP } = await buildPeople({ scene, obstacles, getHeight, logMat });
+  const { people, seats } = await buildPeople({ scene, obstacles, getHeight, logMat });
 
-  return { EMBERS, TENT2, emberData, emberGeo, emberPos, flames, glow, people };
+  const campLight = world.campLight;
+  let on = 1;
+  function updateCamp(dt, t, day, fireOn, player){
+    on += ((fireOn ? 1 : 0) - on) * Math.min(1, dt*2.5);
+    const flick = 0.85 + 0.15*Math.sin(t*17) + 0.1*Math.sin(t*31.3) + 0.08*Math.sin(t*7.1);
+    campLight.intensity = 26 * flick * (0.35 + (1 - day)*1.0) * on;
+    campLight.position.x = CAMP.x + Math.sin(t*13)*0.05; campLight.position.z = CAMP.z + Math.cos(t*11)*0.05;
+    glow.material.opacity = (0.28 + 0.42*(1 - day)) * flick * on;
+    flameU.uTime.value = t; flameU.uOn.value = on; flame.visible = on > 0.02;
+    embers.visible = on > 0.3;
+    for(let i = 0; i < EMBERS; i++){
+      const e = emberData[i];
+      e.y += dt * e.s * 0.9;
+      if(e.y > 4){ e.y = 0; e.x = (Math.random()-0.5)*0.4; e.z = (Math.random()-0.5)*0.4; }
+      emberPos[i*3] = e.x + Math.sin(t*2 + i)*0.1*(1 + e.y); emberPos[i*3+1] = e.y; emberPos[i*3+2] = e.z + Math.cos(t*1.7 + i)*0.08*e.y;
+    }
+    emberGeo.attributes.position.needsUpdate = true;
+    // people glance at the player: each one reacts after a random delay, at their own speed
+    for(const p of people){
+      p.group.visible = Math.hypot(camera.position.x - p.group.position.x, camera.position.z - p.group.position.z) < 70;
+      const wx = p.group.position.x, wz = p.group.position.z, near = Math.hypot(player.x - wx, player.z - wz) < 9;
+      if(near && !p.near) p.wait = 0.4 + Math.random()*2.2;
+      if(near) p.wait -= dt;
+      p.near = near;
+      p.lookK += (((near && p.wait <= 0) ? 1 : 0) - p.lookK) * Math.min(1, dt * p.speed);
+      let local = Math.atan2(player.x - wx, player.z - wz) - p.yaw;
+      local = Math.atan2(Math.sin(local), Math.cos(local));
+      p.head.rotation.y = THREE.MathUtils.clamp(local, -1.25, 1.25) * p.lookK + Math.sin(t*0.4 + p.speed*9)*0.12*(1 - p.lookK);
+      p.head.rotation.x = -0.1 * p.lookK + Math.sin(t*0.9 + p.speed*20)*0.03;
+    }
+  }
+
+  return { TENT2, people, seats, updateCamp };
 }

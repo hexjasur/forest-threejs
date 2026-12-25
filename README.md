@@ -1,34 +1,27 @@
 # Forest (Three.js)
 
-An interactive 3D forest walk built with Three.js. Procedural terrain, a sea shore with rain ripples, a campsite with people, a fire, and procedural trees from [`@dgreenheck/ez-tree`](https://github.com/dgreenheck/ez-tree) with built-in wind.
+A small third-person forest game built with Three.js. You play Lisa, a hiker on a wooded island: walk through a dense meadow, sit by the campfire, kick the ball, stack crates, swim, and look for twelve mushrooms.
 
-![Start screen](docs/screenshots/start.png)
-![Campsite close-up](docs/screenshots/camp.png)
-![Scene](docs/screenshots/scene.png)
+![Title screen](docs/screenshots/start.png)
+![The camp](docs/screenshots/scene.png)
+![Running on the path](docs/screenshots/camp.png)
 ![Pause menu](docs/screenshots/menu.png)
 
 ## Features
 
-- Procedural terrain, forest edge bounded by sea
-- ~200 trees (6 kinds), with collision so you can't walk through them
-- Bushes: 7 CC0 low-poly models (`public/models/bushes`, see the license file there), wind sway on trees, grass and bushes
-- Weather: Clear (default), Cloudy, Light rain, Storm, Fog, Snow
-- Time of day: Morning, Noon, Evening, Night
-- Sky with clouds and sun glow
-- Campsite: two tents, campfire, two benches on a fallen log (1 man + 1 girl each)
-- Two-lane bridge (one lane each way, concrete median, lamps) from a flat plaza with parking rows on the west shore; the far end is closed with a striped barrier, STOP signs and a ROAD CLOSED plate (`src/bridge.js`)
-- A sculpture on a two-tone pedestal beside the camp (`public/models/sculpture-v2.glb`, meshopt-compressed)
-- Physics: ledges up to 0.5 m are walked onto, taller ones need a jump (about 1.3 m reach)
-- Pause menu (Esc or Menu button): freezes time, weather, sound and movement; Quit asks for confirmation
-- People randomly turn their heads toward you when you get close
-- Birds, butterflies, fireflies, grass, flowers, rocks, path, shore foam
-- Procedural sound with Web Audio (rain, thunder, waves, wind, fire, birds); rain sounds only play in rain and storm
-- Minimap (bottom-left) and big map (M), which also pauses the scene
-- Desktop and mobile (touch Jump / Crouch buttons)
-
-## Loading
-
-Press **Start**: the scene is built step by step with a progress bar. When it says ready, press **Enter the forest**. Click the scene to lock the mouse. Press **Esc** to pause and open the menu, press **Esc** again (or click the scene) to resume.
+- **Player**: walk, run (stamina), jump, sneak, swim, sit on the logs, first and third person, a camera that stops at trees and tents. Animation is computed per frame (`src/avatar.js`), without clips
+- **Meadow** in the style of the ez-tree demo: about 225,000 textured tufts that follow the ground, sway in gusts and bend away from the player and moving objects. The same noise places the grass and the dirt in the ground texture
+- **Trees**: 230 [ez-tree](https://github.com/dgreenheck/ez-tree) trees and 190 shrubs with three levels of detail and light through the leaves
+- **Physics** (Rapier): kick and throw the ball, stack crates, roll barrels into the sea, where they float
+- **Water** with waves, depth colour, foam and sky reflection
+- **Weather**: clear, cloudy, rain, storm, fog, snow. Rain darkens the ground, snow settles on it
+- **Time**: any hour on a slider, or a day and night cycle
+- **Camp** with a fire you can light or put out, and people who look at you when you come close
+- Bridge, plaza and a parked car on the west shore
+- Compass, mini map, big map with a destination, mushroom counter
+- Quality presets (Low to Ultra), dynamic resolution, field of view, sensitivity, volume. Settings are saved in the browser
+- Sound made with Web Audio: steps by surface, impacts, splashes, rain, thunder, waves, wind, fire, birds
+- Desktop and touch
 
 ## Run
 
@@ -53,43 +46,44 @@ To mount into an existing page, add a container with the id `forest`:
 
 ## Project structure
 
-`src/main.js` is the orchestrator: it builds the scene in order, keeps the shared `world` object and runs the frame loop. Each area of the scene is its own module, built with `await buildX(world)`, which returns the values the other modules need.
+`src/main.js` is the orchestrator: it builds the scene in order, keeps the shared `world` object and runs the frame loop. Each area is its own module, built with `await buildX(world)`, which returns the values the other modules need.
 
-| File | What it builds |
+| File | What it does |
 | --- | --- |
-| `sky.js` | sky dome, sun glow, clouds |
-| `textures.js` | procedural canvas textures |
-| `environment.js` | terrain with the path, sea, wind shader, collision obstacles |
-| `vegetation.js` | trees (ez-tree), rocks and logs, grass and flowers, shore foam |
-| `camp.js` | fire, tents, benches |
-| `bridge.js` | plaza, two-lane bridge and its closed end |
-| `sculpture.js` | the sculpture on its pedestal (meshopt GLB) |
-| `people.js` + `characters.js` | seated rigged characters (Quaternius, CC0) |
-| `creatures.js` | birds, butterflies, fireflies |
-| `weather.js` | rain, snow, weather and time presets |
-| `controls.js` | keyboard, mouse, touch, menu |
-| `player.js` | movement and collision |
-| `map.js` | mini map and big map |
+| `quality.js` | graphics presets, dynamic resolution, saved settings |
+| `shared.js`, `pool.js`, `load.js` | shared shader uniforms, instancing with levels of detail, model loading |
+| `terrain.js`, `environment.js` | height, dirt and glade masks, terrain mesh |
+| `grass.js`, `trees.js`, `scatter.js` | meadow and flowers, trees and shrubs, rocks, logs and mushrooms |
+| `sky.js`, `water.js`, `weather.js`, `fx.js` | sky, sea, weather and time, particles |
+| `physics.js`, `props.js` | Rapier world, balls, crates, barrels, firewood |
+| `avatar.js`, `player.js` | Lisa's body and animation, movement and camera |
+| `camp.js`, `people.js`, `characters.js`, `creatures.js`, `bridge.js` | camp, seated people, birds and insects, bridge and car |
+| `controls.js`, `ui.js`, `map.js`, `styles.css` | input, menus and HUD, maps |
 | `audio.js` | Web Audio (no files) |
-| `noise.js`, `terrain.js`, `config.js`, `geom.js` | shared maths, terrain height, constants, helpers |
+| `sculpture.js` | a sculpture, currently not placed |
 
 ## Controls
 
-| Action | Desktop | Mobile |
+| Action | Desktop | Touch |
 | --- | --- | --- |
-| Move | W A S D | Touch controls |
-| Run | Shift | - |
-| Jump | Space | Jump button |
-| Crouch | C or Ctrl | Crouch button |
-| Look around | Drag mouse | Drag |
-| Pause menu | Esc (again to resume) | Menu button |
-| Big map | M | Map button |
-| Mouse look | Mouse move (after clicking the scene) | Drag |
-| Jump onto ledges | Jump next to a log, bench or rock (up to about 1.3 m) | Jump button |
+| Move | W A S D | Drag on the left side |
+| Look | Mouse | Drag on the right side |
+| Run | Shift | Run |
+| Jump | Space | Jump |
+| Sneak | C or Ctrl | Sneak |
+| Interact: pick up, sit, fire | E | The button names the action |
+| Throw | F or left click | Throw |
+| Greet | G | |
+| First or third person | V | |
+| Camera distance | Wheel | |
+| Map | M | Tap the mini map |
+| Menu | Esc | Menu |
 
 ## Stack
 
 - [three](https://www.npmjs.com/package/three) 0.187
 - [@dgreenheck/ez-tree](https://www.npmjs.com/package/@dgreenheck/ez-tree) 1.1
+- [Rapier](https://rapier.rs/) 0.21 (physics)
 - [Vite](https://vitejs.dev/)
-- Bushes: [flo-bit/low-poly-asset-packs](https://github.com/flo-bit/low-poly-asset-packs) (CC0)
+- Grass, flower and rock models and ground textures: [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT, licence in `public/models/nature`)
+- Seated characters: Quaternius (CC0)

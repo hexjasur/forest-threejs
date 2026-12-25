@@ -3,7 +3,7 @@ import { SEA_Y, ISLAND_R, CAMP, TENT, BRIDGE } from './config.js';
 // Mini map (heading-up, bottom-left), big map (M key) and the route to a clicked point.
 // ctx: { getHeight, beachMask, vnoise, forestTrees, TENT2, people, player, getYaw, getEntered, lockPointer }
 export function createMap(ctx){
-  const { getHeight, beachMask, vnoise, forestTrees, TENT2, people, player, getYaw, getEntered, lockPointer } = ctx;
+  const { getHeight, beachMask, vnoise, forestTrees, TENT2, people, player, getYaw, getEntered, lockPointer, getMushrooms } = ctx;
 
   // ================= navigation map + big map =================
   // one world image (1 px = 1 unit) with sea, beach, grass, path and trees; the mini map and the big map draw from it
@@ -40,12 +40,12 @@ export function createMap(ctx){
     wctx.fillRect(px(BRIDGE.X1), pz(-BRIDGE.HALF_W), 2, BRIDGE.HALF_W*2);
   }
 
-  const navEl = document.getElementById('rf-nav');
-  const navC = document.getElementById('rf-nav-c'), nctx = navC.getContext('2d');
-  const navDist = document.getElementById('rf-nav-dist');
-  const navCompass = document.getElementById('rf-nav-compass');
-  const bigEl = document.getElementById('rf-bigmap');
-  const bmC = document.getElementById('rf-bm-canvas'), bctx = bmC.getContext('2d');
+  const navEl = document.getElementById('nav');
+  const navC = document.getElementById('nav-c'), nctx = navC.getContext('2d');
+  const navDist = document.getElementById('nav-dist');
+  const navCompass = document.getElementById('nav-compass');
+  const bigEl = document.getElementById('bigmap');
+  const bmC = document.getElementById('bm-canvas'), bctx = bmC.getContext('2d');
   const NAV_VIEW = 135;                // world units across the mini map (the canvas is larger than its frame)
   const PINK = '#ff3fa4';
   const SEA_MAP = '#2a6a74';
@@ -84,6 +84,10 @@ export function createMap(ctx){
     c.beginPath(); c.arc(0,-2.5,2.4,0,Math.PI*2); c.fillStyle = '#ffffff'; c.fill();
     c.restore();
   }
+  // a mushroom shows up on the map once you have been near it
+  const known = new Set();
+  function eachMushroom(fn){ for(const m of getMushrooms()){ if(m.taken) continue; if(Math.hypot(m.x - player.x, m.z - player.z) < 24) known.add(m); if(known.has(m)) fn(m.x, m.z); } }
+  function iconMushroom(c, x, y, k){ c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#f1e6cf'; c.fillRect(-1.2, 0, 2.4, 3.6); c.fillStyle = '#d8342a'; c.beginPath(); c.arc(0, 0.4, 3.6, Math.PI, 0); c.fill(); c.restore(); }
   function eachPerson(fn){ for(const p of people) fn(p.group.position.x, p.group.position.z); }
 
   function drawNav(){
@@ -112,6 +116,7 @@ export function createMap(ctx){
     // POI icons in screen space
     for(const t of [TENT, TENT2]){ const [x,y] = w2s(t.x, t.z); iconTent(nctx, x, y, 2.6); }
     eachPerson((x,z) => { const [sx,sy] = w2s(x,z); iconPerson(nctx, sx, sy, 2.1); });
+    eachMushroom((x,z) => { const [sx,sy] = w2s(x,z); iconMushroom(nctx, sx, sy, 2.4); });
     { const [x,y] = w2s(CAMP.x, CAMP.z); iconFire(nctx, x, y, 2.2); }
     if(waypoint){ const [x,y] = w2s(waypoint.x, waypoint.z); pin(nctx, x, y - 6, 1.1); }
   }
@@ -123,7 +128,7 @@ export function createMap(ctx){
       const d = Math.hypot(waypoint.x - player.x, waypoint.z - player.z);
       if(d < 4){ waypoint = null; navDist.textContent = 'Arrived'; }
       else navDist.textContent = Math.round(d) + ' m';
-    } else navDist.textContent = 'Map (M)';
+    } else navDist.textContent = '';
   }
 
   function drawBig(){
@@ -144,6 +149,7 @@ export function createMap(ctx){
     const sc = (x,z) => [cx + x*s, cy + z*s];
     for(const t of [TENT, TENT2]){ const [x,y] = sc(t.x,t.z); iconTent(bctx, x, y, 2.2); }
     eachPerson((x,z) => { const [sx,sy] = sc(x,z); iconPerson(bctx, sx, sy, 1.9); });
+    eachMushroom((x,z) => { const [sx,sy] = sc(x,z); iconMushroom(bctx, sx, sy, 2); });
     { const [x,y] = sc(CAMP.x, CAMP.z); iconFire(bctx, x, y, 2.2); }
     if(waypoint){ const [x,y] = sc(waypoint.x, waypoint.z); pin(bctx, x, y - 10, 1.8); }
     // player: arrow pointing where the player faces (north is up)
@@ -173,10 +179,9 @@ export function createMap(ctx){
     if(open){ if(document.pointerLockElement) document.exitPointerLock(); drawBig(); }
     else lockPointer();
   }
-  document.getElementById('rf-bm-close').addEventListener('click', () => toggleBig(false));
-  document.getElementById('rf-bm-clear').addEventListener('click', () => { waypoint = null; drawBig(); });
+  document.getElementById('bm-close').addEventListener('click', () => toggleBig(false));
+  document.getElementById('bm-clear').addEventListener('click', () => { waypoint = null; drawBig(); });
   navEl.addEventListener('click', () => { if(getEntered()) toggleBig(true); });
-  window.addEventListener('keydown', e => { if(e.code === 'KeyM' && !e.repeat && getEntered()) toggleBig(); });
 
   return { drawNav, updateNavText, drawBig, toggle: toggleBig, isOpen: () => bigOpen };
 }
