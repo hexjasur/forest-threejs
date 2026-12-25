@@ -6,7 +6,7 @@ import { rand } from './noise.js';
 import { Pool } from './pool.js';
 import { FOLIAGE_NORMAL, MIP_ALPHA, patch } from './shared.js';
 
-// Trees and shrubs from ez-tree. Each kind is generated once and reduced to three levels of detail:
+// Trees from ez-tree. Each kind is generated once and reduced to three levels of detail:
 // near = full, mid = half the leaves (larger) without twigs, far = a sixth of the leaves on the main limbs.
 const SWAY = /* glsl */`
   #ifdef USE_INSTANCING
@@ -119,12 +119,7 @@ const KINDS = [
   { preset: 'Aspen Medium', seed: 404, r: 0.36, w: 2, sc: 0.40 },
   { preset: 'Pine Medium',  seed: 505, r: 0.42, w: 3, sc: 0.42 },
 ];
-const SHRUBS = [
-  { preset: 'Bush 1', seed: 606, r: 0.35, w: 3, sc: 0.105 },
-  { preset: 'Bush 2', seed: 707, r: 0.35, w: 2, sc: 0.105 },
-  { preset: 'Bush 3', seed: 808, r: 0.35, w: 2, sc: 0.105 },
-];
-const TREES = 230, SHRUB_COUNT = 190;
+const TREES = 230;
 
 export async function buildTrees(world){
   const { nearCamp, obstacles, report, scene } = world;
@@ -163,23 +158,8 @@ export async function buildTrees(world){
   }
   bases.forEach((b, k) => pools.push(new Pool(scene, spots[k], b.levels, b.shadow)));
 
-  await report('Shrubs');
-  const sBases = SHRUBS.map(buildKind), sSpots = SHRUBS.map(() => []);
-  let n = 0; tries = 0;
-  while(n < SHRUB_COUNT && tries++ < 6000){
-    const a = rand()*Math.PI*2, d = 7 + Math.sqrt(rand())*(SHORE_START - 8);
-    const x = Math.cos(a)*d, z = Math.sin(a)*d, y = groundHeight(x,z);
-    if(y < SEA_Y + 1.1 || inBeach(x,z) || inBridgeZone(x,z) || nearCamp(x,z,8.5) || Math.abs(x - PATH_X(z)) < 2.4) continue;
-    if(rand() < gladeMask(x,z) * 0.7) continue;
-    const k = pick(SHRUBS), s = SHRUBS[k].sc * (0.7 + rand()*0.75);
-    place(sSpots[k], x, y - 0.05, z, s, sBases[k], new THREE.Color().setRGB(0.85 + rand()*0.3, 1.0 + rand()*0.25, 0.65 + rand()*0.25));
-    n++;
-  }
-  const shrubPools = sBases.map((b, k) => new Pool(scene, sSpots[k], b.levels, b.shadow));
-
   function updateTrees(frustum, cam, focus, Q){
     for(const pl of pools) pl.update(frustum, cam, [Q.near, Q.mid, Q.leafDist], focus, Q.shadowR);
-    for(const pl of shrubPools) pl.update(frustum, cam, [Q.near*0.45, Q.mid*0.6, Q.mid*1.7], focus, Q.shadowR*0.8);
   }
   return { forestTrees, trunks, updateTrees };
 }

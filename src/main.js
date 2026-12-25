@@ -14,6 +14,7 @@ import { buildEnvironment } from './environment.js';
 import { buildWater } from './water.js';
 import { buildBridge } from './bridge.js';
 import { buildTrees } from './trees.js';
+import { buildBushes } from './bushes.js';
 import { buildGrass } from './grass.js';
 import { buildScatter } from './scatter.js';
 import { buildCamp } from './camp.js';
@@ -67,7 +68,7 @@ async function boot(report){
   new ResizeObserver(resize).observe(root);
 
   world.input = createInput(world);
-  for(const build of [buildSky, buildTextures, buildEnvironment, buildWater, buildBridge, buildTrees, buildScatter, buildCamp, buildGrass, buildCreatures, buildFx, buildWeather, buildPhysics, buildProps, buildAvatar])
+  for(const build of [buildSky, buildTextures, buildEnvironment, buildWater, buildBridge, buildTrees, buildBushes, buildScatter, buildCamp, buildGrass, buildCreatures, buildFx, buildWeather, buildPhysics, buildProps, buildAvatar])
     Object.assign(world, await build(world));
   world.ui = createUI(world);
   Object.assign(world, await buildPlayer(world));
@@ -169,6 +170,7 @@ async function boot(report){
     for(let i = 1; i < 4; i++){ const d = mv[i-1]?.[1]; if(d) P[i].set(d.mesh.position.x, d.mesh.position.y - d.r, d.mesh.position.z, d.r + 0.35); }
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     world.updateTrees(frustum, camera.position, focus, Q);
+    world.updateBushes(frustum, camera.position, focus, Q);
     world.updateScatter(frustum, camera.position, focus, Q);
     world.updateGrass(frustum, camera.position, Q);
     if(dt > 0){

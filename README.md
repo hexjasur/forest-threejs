@@ -11,7 +11,8 @@ A small third-person forest game built with Three.js. You play Lisa, a hiker on 
 
 - **Player**: walk, run (stamina), jump, sneak, swim, sit on the logs, first and third person, a camera that stops at trees and tents. Animation is computed per frame (`src/avatar.js`), without clips
 - **Meadow** in the style of the ez-tree demo: about 225,000 textured tufts that follow the ground, sway in gusts and bend away from the player and moving objects. The same noise places the grass and the dirt in the ground texture
-- **Trees**: 230 [ez-tree](https://github.com/dgreenheck/ez-tree) trees and 190 shrubs with three levels of detail and light through the leaves
+- **Trees**: 230 [ez-tree](https://github.com/dgreenheck/ez-tree) trees with three levels of detail and light through the leaves
+- **Bushes**: 190 bushes grown with [three-buta](https://github.com/hexjasur/three-buta) (green, flowering, berry, autumn, dark), baked into three levels of detail
 - **Physics** (Rapier): kick and throw the ball, stack crates, roll barrels into the sea, where they float
 - **Water** with waves, depth colour, foam and sky reflection
 - **Weather**: clear, cloudy, rain, storm, fog, snow. Rain darkens the ground, snow settles on it
@@ -53,7 +54,7 @@ To mount into an existing page, add a container with the id `forest`:
 | `quality.js` | graphics presets, dynamic resolution, saved settings |
 | `shared.js`, `pool.js`, `load.js` | shared shader uniforms, instancing with levels of detail, model loading |
 | `terrain.js`, `environment.js` | height, dirt and glade masks, terrain mesh |
-| `grass.js`, `trees.js`, `scatter.js` | meadow and flowers, trees and shrubs, rocks, logs and mushrooms |
+| `grass.js`, `trees.js`, `bushes.js`, `scatter.js` | meadow and flowers, trees, bushes, rocks, logs and mushrooms |
 | `sky.js`, `water.js`, `weather.js`, `fx.js` | sky, sea, weather and time, particles |
 | `physics.js`, `props.js` | Rapier world, balls, crates, barrels, firewood |
 | `avatar.js`, `player.js` | Lisa's body and animation, movement and camera |
@@ -83,6 +84,7 @@ To mount into an existing page, add a container with the id `forest`:
 
 - [three](https://www.npmjs.com/package/three) 0.187
 - [@dgreenheck/ez-tree](https://www.npmjs.com/package/@dgreenheck/ez-tree) 1.1
+- [three-buta](https://www.npmjs.com/package/three-buta) 0.2 (bushes)
 - [Rapier](https://rapier.rs/) 0.21 (physics)
 - [Vite](https://vitejs.dev/)
 - Grass, flower and rock models and ground textures: [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT, licence in `public/models/nature`)
