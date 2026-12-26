@@ -11,6 +11,7 @@
 - [x] EZ-Tree uslubidagi zich o't, LOD, grafika sozlamalari
 - [x] Yangi menyu va HUD
 - [x] Yangi personaj (ranger): qo'llari ham harakatlanadi
+- [x] Noyob gullar (three-flora): 8 tur, kamp atrofida va o'rmonda
 - [ ] Mashina haydash
 - [ ] Map abstraksiyasi (bir nechta xarita), chunked terrain
 - [x] Yomg'ir va dengizni shaderga ko'chirish

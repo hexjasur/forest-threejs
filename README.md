@@ -13,6 +13,7 @@ A small third-person forest game built with Three.js. You play a hooded ranger o
 - **Meadow** in the style of the ez-tree demo: about 225,000 textured tufts that follow the ground, sway in gusts and bend away from the player and moving objects. The same noise places the grass and the dirt in the ground texture
 - **Trees**: 230 [ez-tree](https://github.com/dgreenheck/ez-tree) trees with three levels of detail and light through the leaves
 - **Bushes**: 190 bushes grown with [three-buta](https://github.com/hexjasur/three-buta) (green, flowering, berry, autumn, dark), drawn with its `BushField` in three levels of detail; they part and spring back when the player or a ball goes through
+- **Rare flowers**: 8 species, about 100 plants, modelled by [three-flora](https://github.com/hexjasur/three-flora) (Greig's tulip, blue poppy, chocolate cosmos, Middlemist camellia, bat flower, ghost orchid, rafflesia, titan arum). One of each grows near the camp; they sway in the wind, get wet and catch snow
 - **Physics** (Rapier): kick and throw the ball, stack crates, roll barrels into the sea, where they float
 - **Water** with waves, depth colour, foam and sky reflection
 - **Weather**: clear, cloudy, rain, storm, fog, snow. Rain darkens the ground, snow settles on it
@@ -55,6 +56,7 @@ To mount into an existing page, add a container with the id `forest`:
 | `shared.js`, `pool.js`, `load.js` | shared shader uniforms, instancing with levels of detail, model loading |
 | `terrain.js`, `environment.js` | height, dirt and glade masks, terrain mesh |
 | `grass.js`, `trees.js`, `bushes.js`, `scatter.js` | meadow and flowers, trees, bushes, rocks, logs and mushrooms |
+| `flowers.js` | rare flowers from three-flora: where they grow, levels of detail, weather |
 | `sky.js`, `water.js`, `weather.js`, `fx.js` | sky, sea, weather and time, particles |
 | `physics.js`, `props.js` | Rapier world, balls, crates, barrels, firewood |
 | `avatar.js`, `player.js` | the ranger's body and animation, movement and camera |

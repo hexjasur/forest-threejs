@@ -15,6 +15,7 @@ import { buildWater } from './water.js';
 import { buildBridge } from './bridge.js';
 import { buildTrees } from './trees.js';
 import { buildBushes } from './bushes.js';
+import { buildFlowers } from './flowers.js';
 import { buildGrass } from './grass.js';
 import { buildScatter } from './scatter.js';
 import { buildCamp } from './camp.js';
@@ -68,7 +69,7 @@ async function boot(report){
   new ResizeObserver(resize).observe(root);
 
   world.input = createInput(world);
-  for(const build of [buildSky, buildTextures, buildEnvironment, buildWater, buildBridge, buildTrees, buildScatter, buildCamp, buildBushes, buildGrass, buildCreatures, buildFx, buildWeather, buildPhysics, buildProps, buildAvatar])
+  for(const build of [buildSky, buildTextures, buildEnvironment, buildWater, buildBridge, buildTrees, buildScatter, buildCamp, buildBushes, buildFlowers, buildGrass, buildCreatures, buildFx, buildWeather, buildPhysics, buildProps, buildAvatar])
     Object.assign(world, await build(world));
   world.ui = createUI(world);
   Object.assign(world, await buildPlayer(world));
@@ -171,6 +172,7 @@ async function boot(report){
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     world.updateTrees(frustum, camera.position, focus, Q);
     world.updateBushes(dt, camera, focus, Q);
+    world.updateFlowers(dt, frustum, camera.position, focus, Q);
     world.updateScatter(frustum, camera.position, focus, Q);
     world.updateGrass(frustum, camera.position, Q);
     if(dt > 0){
@@ -209,7 +211,7 @@ async function boot(report){
 }
 
 // ================= title and loading =================
-const STEPS = 23, bar = document.getElementById('bar'), stepEl = document.getElementById('step'), btn = document.getElementById('enter');
+const STEPS = 24, bar = document.getElementById('bar'), stepEl = document.getElementById('step'), btn = document.getElementById('enter');
 let done = 0, world = null;
 const report = label => { done++; bar.style.transform = `scaleX(${Math.min(1, done/STEPS)})`; stepEl.textContent = label; return new Promise(r => setTimeout(r, 0)); };
 async function start(){

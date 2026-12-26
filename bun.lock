@@ -9,6 +9,7 @@
         "@dimforge/rapier3d-compat": "^0.21.0",
         "three": "^0.187.0",
         "three-buta": "^0.3.0",
+        "three-flora": "^0.1.0",
       },
       "devDependencies": {
         "vite": "^8.4.2",
@@ -103,6 +104,8 @@
     "three": ["three@0.187.0", "", {}, "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA=="],
 
     "three-buta": ["three-buta@0.3.0", "", { "peerDependencies": { "three": ">=0.180.0" } }, "sha512-EkAkS4JAbJVqHTvoBbdwvoY5QGhY0mUB8jDNMDIYeANN3223mfb15ZT1g+NHeSOt96gA7LB26xvyj1IHvLXv6Q=="],
+
+    "three-flora": ["three-flora@0.1.0", "", { "peerDependencies": { "three": ">=0.180.0" } }, "sha512-R+bcjUPINLtxuuMcJhcM3FpGib1MKOGezx0wImUotBAJEyoB5IOtonWnaPcN7Eeu3U6anyfXm32n7NLAqjtocA=="],
 
     "tinyglobby": ["tinyglobby@0.2.17", "", { "dependencies": { "fdir": "^6.5.0", "picomatch": "^4.0.4" } }, "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g=="],
 
