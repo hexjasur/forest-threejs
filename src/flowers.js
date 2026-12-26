@@ -38,30 +38,6 @@ function addWeather(mat){
   mat.customProgramCacheKey = () => 'rare-flower';
 }
 
-// a light copy for the distance and for shadows: vertices that share a small cell and face the same way become one
-function lighter(geo, cell){
-  const P = geo.attributes.position, N = geo.attributes.normal, first = new Map(), to = new Uint32Array(P.count), index = [];
-  for(let i = 0; i < P.count; i++){
-    const key = [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v/cell)).join() + (N.getX(i) > 0) + (N.getY(i) > 0) + (N.getZ(i) > 0);
-    if(!first.has(key)) first.set(key, i);
-    to[i] = first.get(key);
-  }
-  const src = geo.index, seen = new Set(), count = src ? src.count : P.count, at = i => to[src ? src.getX(i) : i];
-  for(let i = 0; i < count; i += 3){
-    const a = at(i), b = at(i + 1), c = at(i + 2), key = [a, b, c].sort((x, y) => x - y).join();
-    if(a === b || b === c || a === c || seen.has(key)) continue;
-    seen.add(key); index.push(a, b, c);
-  }
-  // only the vertices still in use, in the order they are drawn
-  const used = [...new Set(index)], slot = new Map(used.map((v, i) => [v, i])), out = new THREE.BufferGeometry();
-  for(const [name, a] of Object.entries(geo.attributes)){
-    const data = new a.array.constructor(used.length*a.itemSize);
-    used.forEach((v, i) => { for(let c = 0; c < a.itemSize; c++) data[i*a.itemSize + c] = a.array[v*a.itemSize + c]; });
-    out.setAttribute(name, new THREE.BufferAttribute(data, a.itemSize, a.normalized));
-  }
-  return out.setIndex(index.map(v => slot.get(v)));
-}
-
 export async function buildFlowers(world){
   const { bushItems, logs, mushrooms, nearCamp, obstacles, report, rocks, scene, trunks } = world;
   await report('Rare flowers');
@@ -97,7 +73,7 @@ export async function buildFlowers(world){
         i++;
       }
     }
-    const near = { geo, mat: flower.material }, far = { geo: lighter(geo, 0.05), mat: flower.material };
+    const near = { geo, mat: flower.material }, far = { geo: flower.lightGeometry(), mat: flower.material };
     return { flower, items, pool: new Pool(scene, items, [{ parts: [near] }, { parts: [far] }], [far]) };
   });
 
@@ -106,7 +82,7 @@ export async function buildFlowers(world){
     for(const { flower, pool } of kinds){
       flower.wind = U.uWind.value*1.5;
       flower.sun.copy(cur.dir);
-      flower.uniforms.uGlow.value = GLOW*cur.day*Math.min(1, cur.sunI)*(1 - 0.8*cur.cover*cur.cover);
+      flower.glow = GLOW*cur.day*Math.min(1, cur.sunI)*(1 - 0.8*cur.cover*cur.cover);
       flower.update(dt);
       pool.update(frustum, cam, [Q.near*0.4, Q.mid], focus, Q.shadowR*0.6);
     }
