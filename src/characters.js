@@ -1,24 +1,20 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { loadModel } from './load.js';
 
 // Rigged characters (Quaternius, CC0) that sit on the logs.
-// The packs have standing animations only, so the seated pose is set once on the rest pose
+// Their standing animations are removed from the files. The seated pose is set once on the rest pose
 // by rotating the leg bones; the characters face +Z, like the procedural people.
 
 const FWD = new THREE.Vector3(0, 0, 1);
 const DOWN = new THREE.Vector3(0, -1, 0);
 const SHIN = 0.48;                 // knee-to-ankle length in model units (matches the rig)
-const BASE = import.meta.env?.BASE_URL ?? './';
-
-const loader = new GLTFLoader();
 const cache = {};
 
 // loads one character file once and returns an independent copy (own skeleton and bones)
 export async function loadCharacter(name){
-  const url = BASE + 'models/people/' + name + '.gltf';
-  if(!cache[url]) cache[url] = loader.loadAsync(url).then(g => g.scene);
-  return SkeletonUtils.clone(await cache[url]);
+  cache[name] ??= loadModel('people/' + name + '.glb').then(g => g.scene);
+  return SkeletonUtils.clone(await cache[name]);
 }
 
 // rotate `bone` in world space so that its own +Y axis (bone to child) points along `dir`
